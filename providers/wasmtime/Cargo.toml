@@ -1,0 +1,11 @@
+[package]
+name = "co2-wasmtime-reference-provider"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+license = "Apache-2.0"
+description = "Broker-only Wasmtime reference provider"
+[dependencies]
+co2-provider-spi = { version = "=0.1.0", path = "../../crates/provider-spi" }
+pyo3 = "=0.29.0"

@@ -1,0 +1,25 @@
+# RustSec vulnerability and notice advisories fail; include all transitive
+# unsound/unmaintained reports rather than limiting checks to direct dependencies.
+[advisories]
+db-urls = ["https://github.com/RustSec/advisory-db"]
+ignore = []
+unmaintained = "all"
+unsound = "all"
+yanked = "warn"
+disable-yank-checking = false
+maximum-db-staleness = "P90D"
+
+[licenses]
+allow = ["Apache-2.0", "MIT", "Apache-2.0 WITH LLVM-exception", "Unicode-3.0", "Zlib"]
+confidence-threshold = 0.95
+
+[licenses.private]
+ignore = false
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"

@@ -1,0 +1,41 @@
+name: Python SDK
+permissions:
+  contents: read
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  sdk:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.11', '3.12', '3.13', '3.14']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: '1.95.0'
+          components: rustfmt, clippy
+      - run: python -m pip install maturin==1.10.2 mypy==1.19.1
+      - run: cargo fmt --check
+      - run: cargo fmt --manifest-path bindings/python/Cargo.toml --check
+      - run: cargo clippy --manifest-path bindings/python/Cargo.toml --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo test --locked --features provider-admission
+      - run: cargo test --locked --manifest-path crates/provider-host/Cargo.toml
+      - run: cargo test --locked --manifest-path providers/bounded-expression/Cargo.toml
+      - run: cargo build --locked --example python_sdk_parity
+      - run: maturin build --locked --interpreter python --out wheels
+      - run: python -m pip install wheels/*.whl
+      - run: python -m pip check
+      - run: python -c "import co2, co2.integrations, importlib.util; assert importlib.util.find_spec('langgraph') is None; assert importlib.util.find_spec('wasmtime') is None; from co2.runtime import available_provider_implementations; assert available_provider_implementations() == ()"
+      - run: python -m unittest discover -s python_tests -v
+        env:
+          CO2_PARITY_BIN: ${{ github.workspace }}/target/debug/examples/python_sdk_parity
+      - run: python examples/lending.py
+      # Optional adapter types used by durable SDK fixtures; base-install checks run above.
+      - run: python -m pip install langgraph==1.2.24
+      - run: python -m mypy --strict python/co2/__init__.py python/co2/_api.py python/co2/_models.py python/co2/integrations/wasmtime.py python/co2/runtime.py python/co2/integrations/bounded_expression.py python_tests examples/lending.py

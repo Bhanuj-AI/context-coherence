@@ -1,0 +1,13 @@
+[package]
+name = "co2-provider-host"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+license = "Apache-2.0"
+description = "Reviewed runtime provider hosting and broker lifecycle"
+[dependencies]
+co2-core = { version = "=0.1.0", path = "../..", features = ["provider-admission"] }
+co2-provider-spi = { version = "=0.1.0", path = "../provider-spi" }
+[dev-dependencies]
+co2-bounded-expression-provider = { version = "=0.1.0", path = "../../providers/bounded-expression" }

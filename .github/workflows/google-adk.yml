@@ -1,0 +1,26 @@
+name: Google ADK integration
+permissions:
+  contents: read
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  google_adk:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.11', '3.14']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: '1.95.0'
+      - run: python -m venv .venv
+      - run: .venv/bin/python -m pip install maturin==1.10.2
+      - run: |
+          . .venv/bin/activate
+          maturin develop --locked --extras google-adk
+          python -m unittest discover -s agent_frameworks_tests/google_adk -v

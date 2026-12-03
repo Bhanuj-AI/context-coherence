@@ -1,0 +1,32 @@
+name: Release artifact checks
+permissions:
+  contents: read
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  source-and-wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: '1.95.0'
+      - run: python -m pip install --require-hashes -r requirements/build.txt
+      - run: python -m unittest tools.test_release tools.test_distribution_contract tools.test_audit_dependencies -v
+      - run: python tools/check_release.py --stage "$RUNNER_TEMP/co2-release"
+      - name: Build reviewed sources
+        working-directory: ${{ runner.temp }}/co2-release
+        run: |
+          maturin sdist --out "$RUNNER_TEMP/co2-artifacts"
+          python tools/build_release.py --interpreter python --out "$RUNNER_TEMP/co2-artifacts"
+          python tools/check_release.py --artifact "$RUNNER_TEMP"/co2-artifacts/*.tar.gz --artifact "$RUNNER_TEMP"/co2-artifacts/*.whl
+      - name: Validate installed base wheel
+        run: |
+          python -m pip install "$RUNNER_TEMP"/co2-artifacts/*.whl
+          python -m pip check
+          python -c "import co2; from co2.runtime import available_provider_implementations; assert not co2.persistence_available(); assert available_provider_implementations() == ()"
+          python "$RUNNER_TEMP/co2-release/examples/quickstart.py"

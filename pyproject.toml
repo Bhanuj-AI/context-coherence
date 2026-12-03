@@ -1,0 +1,60 @@
+[build-system]
+requires = ["maturin==1.10.2"]
+build-backend = "maturin"
+
+[project]
+name = "co2-context-sdk"
+version = "0.1.0"
+description = "Dependency-aware context validity and selective recomputation for AI agents and long-running computational workflows."
+authors = [
+    { name = "Bhanuj.AI", email = "contact@bhanuj.ai" }
+]
+maintainers = [
+    { name = "Bhanuj", email = "contact@bhanuj.ai" }
+]
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "LICENSES/*"]
+keywords = [
+    "artificial-intelligence",
+    "ai-agents",
+    "context-coherence",
+    "dependency-tracking",
+    "selective-recomputation",
+    "agent-reliability"
+]
+readme = "README.md"
+requires-python = ">=3.11,<3.15"
+classifiers = [
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: Implementation :: CPython",
+]
+
+[project.optional-dependencies]
+wasmtime-reference = ["wasmtime==51.0.0"]
+langgraph = ["langgraph==1.2.24"]
+claude-agents = ["claude-agent-sdk==0.2.189", "python-dotenv>=1,<2"]
+google-adk = ["google-adk==2.15.1"]
+openai-agents = ["openai-agents==0.20.0", "python-dotenv>=1,<2"]
+llm-example = ["langgraph==1.2.24", "openai>=1.100,<3", "python-dotenv>=1,<2"]
+
+[tool.maturin]
+# Optional path dependencies must also be present in a base-feature source distribution.
+include = [
+  { path = "providers/**/*", format = "sdist" },
+  { path = ".github/workflows/*.yml", format = "sdist" },
+  { path = ".gitignore", format = "sdist" },
+]
+exclude = [".github/workflows/feasibility.yml", "console.sh", "docs/adr/**", "docs/research/**", "docs/results/**", "examples/results/**", "feasibility/**", "spikes/**", "**/design-handover*/**", "**/target/**", "**/.venv/**", "**/__pycache__/**", ".env", ".env.*", "**/.env", "**/.env.*", "*.zip", "**/*.zip", "*.pdf", "**/*.pdf", "TIMELINE.md", ".mypy_cache/**", ".pytest_cache/**", "release-private/**"]
+manifest-path = "bindings/python/Cargo.toml"
+python-source = "python"
+module-name = "co2._native"
+features = ["extension-module"]
+
+[project.urls]
+Homepage = "https://co2.bhanuj.ai"
+Repository = "https://github.com/Bhanuj-AI/context-coherence"
+Issues = "https://github.com/Bhanuj-AI/context-coherence/issues"
+Maintainer = "https://bhanuj.ai"

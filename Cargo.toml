@@ -1,0 +1,28 @@
+[package]
+name = "co2-core"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+authors = ["bhanuj.ai <contact@bhanuj.ai>"]
+homepage = "https://co2.bhanuj.ai"
+repository = "https://github.com/Bhanuj-AI/context-coherence"
+license = "Apache-2.0"
+readme = "README.md"
+
+[dependencies]
+salsa = { version = "=0.28.5", features = ["salsa_unstable"] }
+
+rusqlite = { version = "=0.43.0", optional = true, default-features = false, features = ["bundled"] }
+
+sha2 = { version = "=0.10.9", optional = true }
+
+libc = { version = "=0.2.191", optional = true }
+
+[features]
+# Unsupported native validation harness only; not forwarded by the SDK.
+durable-authority-tests = ["persistence-sqlite", "provider-admission"]
+persistence-sqlite = ["dep:rusqlite", "dep:sha2", "dep:libc", "provider-admission"]
+# Privileged authority port used by provider-host; provider authors use co2-provider-spi.
+provider-admission = []
+native-local-admission = ["provider-admission"]

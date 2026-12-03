@@ -1,0 +1,152 @@
+name: Review release candidates
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-candidate-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  source:
+    # Owner must configure required reviewers for this environment. No publishing job exists.
+    environment: release-candidate-review
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: '1.95.0'
+      - run: python -m pip install --require-hashes -r requirements/build.txt
+      - run: python -m unittest tools.test_release tools.test_distribution_contract tools.test_audit_dependencies -v
+      - run: python tools/prepare_source.py --out "$RUNNER_TEMP/source-candidate"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: reviewed-source
+          path: |
+            ${{ runner.temp }}/source-candidate/*.tar.gz
+            ${{ runner.temp }}/source-candidate/*.json
+  memory:
+    needs: source
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-26]
+        python: ['3.11', '3.12', '3.13', '3.14']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: '1.95.0'
+          components: rustfmt, clippy
+      - run: python -m pip install --require-hashes -r requirements/build.txt
+      - run: cargo test --locked
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo build --locked --release --example python_sdk_parity
+      - name: Rebuild audited source distribution
+        run: |
+          python tools/prepare_source.py --out "$RUNNER_TEMP/inputs"
+          source=$(find "$RUNNER_TEMP/inputs/extracted" -mindepth 1 -maxdepth 1 -type d)
+          python "$source/tools/build_release.py" --variant base --out "$RUNNER_TEMP/wheels"
+          python "$source/tools/check_release.py" --artifact "$RUNNER_TEMP"/wheels/*.whl
+          python -m venv "$RUNNER_TEMP/installed"
+          "$RUNNER_TEMP/installed/bin/python" -m pip install "$RUNNER_TEMP"/wheels/*.whl
+          cd "$RUNNER_TEMP"
+          wheel=$(find "$RUNNER_TEMP/wheels" -name '*.whl')
+          "$RUNNER_TEMP/installed/bin/python" "$source/tools/verify_installation.py" --wheel "$wheel"
+          PYTHONPATH="$source" CO2_PARITY_BIN="$GITHUB_WORKSPACE/target/release/examples/python_sdk_parity" "$RUNNER_TEMP/installed/bin/python" -m unittest discover -s "$source/python_tests" -v
+          "$RUNNER_TEMP/installed/bin/python" "$source/examples/quickstart.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: memory-${{ matrix.os }}-${{ matrix.python }}
+          path: ${{ runner.temp }}/wheels/*
+  native:
+    needs: source
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            label: macos-arm64-apfs
+          # Owner-managed native ARM64 runner: /var/tmp and TMPDIR must be local
+          # writable ext4 with safe journal settings; overlay/root FS is not sufficient.
+          - os: [self-hosted, Linux, ARM64, co2-ext4]
+            label: linux-arm64-ext4
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: '1.95.0'
+          components: rustfmt, clippy
+      - run: python -m pip install --require-hashes -r requirements/build.txt
+      - run: cargo test --locked --features persistence-sqlite
+      - run: cargo clippy --locked --all-targets --features persistence-sqlite -- -D warnings
+      - run: cargo test --locked --manifest-path crates/provider-host/Cargo.toml
+      - run: cargo test --locked --manifest-path crates/provider-spi/Cargo.toml
+      - run: cargo test --locked --manifest-path providers/bounded-expression/Cargo.toml
+      - run: cargo build --locked --release --features persistence-sqlite --examples
+      - name: Build and clean-install every native variant
+        run: |
+          python tools/prepare_source.py --out "$RUNNER_TEMP/inputs"
+          source=$(find "$RUNNER_TEMP/inputs/extracted" -mindepth 1 -maxdepth 1 -type d)
+          for variant in persistence expression wasmtime reference persistence-expression persistence-wasmtime persistence-reference; do
+            python "$source/tools/build_release.py" --variant "$variant" --out "$RUNNER_TEMP/wheels/$variant" --target-dir "$RUNNER_TEMP/native-target"
+            python "$source/tools/check_release.py" --artifact "$RUNNER_TEMP/wheels/$variant/"*.whl
+            python -m venv "$RUNNER_TEMP/install-$variant"
+            "$RUNNER_TEMP/install-$variant/bin/python" -m pip install "$RUNNER_TEMP/wheels/$variant/"*.whl
+            case "$variant" in *wasmtime*|*reference*) "$RUNNER_TEMP/install-$variant/bin/python" -m pip install wasmtime==51.0.0 ;; esac
+            cd "$RUNNER_TEMP"
+            wheel=$(find "$RUNNER_TEMP/wheels/$variant" -name '*.whl')
+            "$RUNNER_TEMP/install-$variant/bin/python" "$source/tools/verify_installation.py" --variant "$variant" --wheel "$wheel"
+            cd "$GITHUB_WORKSPACE"
+          done
+      - name: Run installed SDK and real bounded provider tests
+        run: |
+          python -m pip install --require-hashes -r requirements/test.txt
+          python -m pip install "$RUNNER_TEMP/wheels/persistence-reference/"*.whl wasmtime==51.0.0 langgraph==1.2.24
+          CO2_PARITY_BIN="$PWD/target/release/examples/python_sdk_parity" CO2_DURABLE_PARITY_BIN="$PWD/target/release/examples/durable_restart" python -m pytest python_tests provider_tests wasmtime_tests -q --basetemp "$(mktemp -d)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: native-${{ matrix.label }}
+          path: ${{ runner.temp }}/wheels/**/*
+  audits:
+    needs: source
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: '1.95.0'
+      - run: python -m pip install --require-hashes -r requirements/audit.txt
+      - run: cargo install --locked cargo-deny --version 0.22.2
+      - name: Check Rust advisory, licence, source and dependency policies
+        run: |
+          tool_manifest=$(find "${CARGO_HOME:-$HOME/.cargo}/registry/src" -path '*/cargo-deny-0.22.2/Cargo.toml' -type f -print -quit)
+          test -n "$tool_manifest"
+          python tools/audit_dependencies.py --out "$RUNNER_TEMP/audits" --tool-manifest "$tool_manifest"
+      - run: python -m pip_audit -r requirements/build.txt -r requirements/test.txt -r requirements/audit.txt --require-hashes --format json --output "$RUNNER_TEMP/audits/tooling-advisories.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-audits
+          path: ${{ runner.temp }}/audits/*

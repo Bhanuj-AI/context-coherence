@@ -1,0 +1,4 @@
+pip-audit==2.10.1
+pip-licenses==6.0.0
+cyclonedx-bom==9.0.2
+auditwheel==6.8.2

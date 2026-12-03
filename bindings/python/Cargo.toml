@@ -1,0 +1,28 @@
+[package]
+name = "co2-python"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+license = "Apache-2.0"
+description = "Typed Python bindings for the Co2 authority"
+
+[lib]
+name = "_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+co2-core = { version = "=0.1.0", path = "../..", features = ["provider-admission"] }
+pyo3 = "=0.29.0"
+co2-provider-spi = { version = "=0.1.0", path = "../../crates/provider-spi" }
+co2-provider-host = { version = "=0.1.0", path = "../../crates/provider-host" }
+co2-wasmtime-reference-provider = { version = "=0.1.0", path = "../../providers/wasmtime", optional = true }
+co2-bounded-expression-provider = { version = "=0.1.0", path = "../../providers/bounded-expression", optional = true }
+
+[features]
+persistence = ["co2-core/persistence-sqlite"]
+default = []
+wasmtime-provider = ["dep:co2-wasmtime-reference-provider"]
+expression-provider = ["dep:co2-bounded-expression-provider"]
+reference-providers = ["wasmtime-provider", "expression-provider"]
+extension-module = ["pyo3/extension-module"]
