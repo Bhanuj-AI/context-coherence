@@ -4,9 +4,7 @@
 
 An agent may finish an assessment after the information behind it has changed. Repeating the whole workflow wastes unaffected work; continuing with old results can lead to a stale decision. Repeating an approval or payment introduces a different risk.
 
-Co2 tracks which results depend on changing information and produces an explainable plan for what can be reused, refreshed, recomputed or reviewed. Your application keeps control of execution and external actions. Co2 is an embedded library, with a Python SDK and Rust API; it needs no separate service.
-
-Co2 is a framework-independent library that tracks dependencies between computational artifacts, identifies stale context and produces explainable selective recomputation plans. Built with an authoritative Rust core and a typed Python SDK, Co2 enables applications to determine what remains valid, what needs recomputation and what must be blocked or reviewed before execution. Co2 does not orchestrate agents, execute plans or replace existing agent frameworks. The host retains execution ownership.
+Co2 tracks which results depend on changing information and produces an explainable plan for what can be reused, refreshed, recomputed or reviewed. Your application keeps control of execution and external actions. Co2 is a framework-independent embedded library, with a Python SDK and Rust API; it needs no separate service. Co2 tracks dependencies between computational artifacts, identifies stale context and produces explainable selective recomputation plans. Built with an authoritative Rust core and a typed Python SDK, Co2 enables applications to determine what remains valid, what needs recomputation and what must be blocked or reviewed before execution. Co2 does not orchestrate agents, execute plans or replace existing agent frameworks. The host retains execution ownership.
 
 ## Why Co2?
 
