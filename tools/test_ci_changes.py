@@ -9,6 +9,27 @@ import unittest
 from tools.ci_changes import SUITES, PYTHON_SUITES, WORKFLOWS, affected, detect, check_needs
 
 ROOT = Path(__file__).resolve().parents[1]
+PYPROJECT = '''[build-system]
+requires = ["maturin==1.10.2"]
+build-backend = "maturin"
+[project]
+name = "context-coherence"
+version = "0.1.0"
+requires-python = ">=3.11,<3.15"
+dependencies = []
+description = "original"
+readme = "README.md"
+classifiers = ["Typing :: Typed"]
+authors = [{name = "original"}]
+maintainers = [{name = "original"}]
+keywords = ["original"]
+[project.urls]
+Homepage = "https://example.invalid"
+[project.optional-dependencies]
+langgraph = ["langgraph==1.2.24"]
+[tool.maturin]
+features = ["extension-module"]
+'''
 
 
 class PathSelection(unittest.TestCase):
@@ -90,7 +111,7 @@ class GitDiff(unittest.TestCase):
             p = self.root / name
             if value is None: p.unlink()
             else: p.parent.mkdir(parents=True, exist_ok=True); p.write_text(value)
-        self.git("add", "."); self.git("commit", "-qm", "fixture")
+        self.git("add", "."); self.git("commit", "--allow-empty", "-qm", "fixture")
         return self.git("rev-parse", "HEAD")
 
     def test_push_uses_entire_push_range_not_only_last_commit(self) -> None:
@@ -102,6 +123,76 @@ class GitDiff(unittest.TestCase):
         head = self.commit({"docs/spacing and unicode é.md": "public"})
         plan = detect(self.root, {"before": self.base}, "push", head)
         self.assertEqual(plan["suites"], ["artifacts"]); self.assertFalse(plan["full"])
+
+    def pyproject_plan(self, content: str, other_files: dict[str, str] | None = None) -> dict:
+        base = self.commit({"pyproject.toml": PYPROJECT})
+        head = self.commit({"pyproject.toml": content, **(other_files or {})})
+        return detect(self.root, {"before": base}, "push", head)
+
+    def test_descriptive_metadata_only_avoids_framework_and_sdk_jobs(self) -> None:
+        changes = {
+            'description = "original"': 'description = "updated"',
+            'readme = "README.md"': 'readme = {file = "docs/package-description.md", content-type = "text/markdown"}',
+            'classifiers = ["Typing :: Typed"]': 'classifiers = ["Typing :: Typed", "Intended Audience :: Developers"]',
+            'authors = [{name = "original"}]': 'authors = [{name = "updated"}]',
+            'maintainers = [{name = "original"}]': 'maintainers = [{name = "updated"}]',
+            'keywords = ["original"]': 'keywords = ["updated"]',
+            'Homepage = "https://example.invalid"': 'Homepage = "https://updated.invalid"\nDocumentation = "https://docs.invalid"',
+        }
+        for old, new in changes.items():
+            with self.subTest(field=old):
+                self.assertEqual(self.pyproject_plan(PYPROJECT.replace(old, new))["suites"], ["artifacts"])
+        combined = PYPROJECT
+        for old, new in changes.items():
+            combined = combined.replace(old, new)
+        self.assertEqual(self.pyproject_plan(combined)["suites"], ["artifacts"])
+        self.assertEqual(self.pyproject_plan(PYPROJECT + "\n# formatting only\n")["suites"], ["artifacts"])
+
+    def test_dependency_identity_build_and_unknown_metadata_changes_keep_python_consumers(self) -> None:
+        changes = {
+            'name = "context-coherence"': 'name = "changed-package"',
+            'version = "0.1.0"': 'version = "0.2.0"',
+            'requires-python = ">=3.11,<3.15"': 'requires-python = ">=3.12,<3.15"',
+            'dependencies = []': 'dependencies = ["example-package==1.0"]',
+            'langgraph==1.2.24': 'langgraph==1.2.25',
+            'maturin==1.10.2': 'maturin==1.10.3',
+            'build-backend = "maturin"': 'build-backend = "another_backend"',
+            'features = ["extension-module"]': 'features = ["extension-module", "persistence"]',
+            '[project]\n': '[project]\nunknown-setting = true\n',
+        }
+        for old, new in changes.items():
+            with self.subTest(field=old):
+                content = PYPROJECT.replace(old, new).replace('description = "original"', 'description = "updated"')
+                self.assertEqual(set(self.pyproject_plan(content)["suites"]), PYTHON_SUITES)
+
+    def test_metadata_exception_preserves_consumers_of_other_changed_files(self) -> None:
+        metadata = PYPROJECT.replace('description = "original"', 'description = "updated"')
+        plan = self.pyproject_plan(metadata, {"python/co2/integrations/google_adk.py": "changed"})
+        self.assertEqual(set(plan["suites"]), {"google_adk", "artifacts"})
+        plan = self.pyproject_plan(metadata, {"src/domain.rs": "changed"})
+        self.assertEqual(set(plan["suites"]), set(SUITES))
+
+    def test_missing_malformed_and_type_changed_pyproject_cannot_claim_metadata_exception(self) -> None:
+        for content in ['[project]\nname = [', '[project]\nname = "duplicate"\nname = "duplicate"', 'project = "wrong type"']:
+            with self.subTest(content=content):
+                self.assertEqual(set(self.pyproject_plan(content)["suites"]), PYTHON_SUITES)
+        for old, new in [(None, PYPROJECT), (PYPROJECT, None), ('[project]\nname = [', PYPROJECT)]:
+            with self.subTest(old=old, new=new):
+                base = self.commit({"pyproject.toml": old})
+                head = self.commit({"pyproject.toml": new})
+                self.assertEqual(set(detect(self.root, {"before": base}, "push", head)["suites"]), PYTHON_SUITES)
+        base = self.commit({"pyproject.toml": PYPROJECT + 'unknown-setting = true\n'})
+        head = self.commit({"pyproject.toml": PYPROJECT + 'unknown-setting = 1\n'})
+        self.assertEqual(set(detect(self.root, {"before": base}, "push", head)["suites"]), PYTHON_SUITES)
+
+    def test_metadata_selection_uses_pr_history_and_full_qualification_stays_unfiltered(self) -> None:
+        base = self.commit({"pyproject.toml": PYPROJECT})
+        head = self.commit({"pyproject.toml": PYPROJECT.replace('description = "original"', 'description = "updated"')})
+        event = {"pull_request": {"base": {"sha": base}, "head": {"sha": head}}}
+        self.assertEqual(detect(self.root, event, "pull_request", head)["suites"], ["artifacts"])
+        for name, force in [("workflow_dispatch", False), ("workflow_call", False), ("push", True)]:
+            with self.subTest(event=name):
+                self.assertEqual(set(detect(self.root, {"before": base}, name, head, force)["suites"]), set(SUITES))
 
     def test_rename_and_deletion_route_both_old_and_new_consumers(self) -> None:
         old = "python/co2/integrations/openai_agents.py"
@@ -176,6 +267,10 @@ class RequiredStatus(unittest.TestCase):
 
 
 class WorkflowBoundaries(unittest.TestCase):
+    def test_only_main_pushes_and_all_pull_requests_trigger_routine_ci(self) -> None:
+        text = (ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertIn("on:\n  push:\n    branches: [main]\n  pull_request:\n  workflow_dispatch:\n  workflow_call:", text)
+
     def test_ci_always_reports_one_stable_status_and_reuses_existing_suites(self) -> None:
         text = (ROOT / ".github/workflows/ci.yml").read_text()
         self.assertNotIn("paths-ignore:", text); self.assertNotIn("paths:", text)

@@ -7,14 +7,18 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
+import tomllib
 
 SUITES = ("core", "sdk", "langgraph", "openai_agents", "google_adk", "claude_agents", "artifacts")
 PYTHON_SUITES = set(SUITES) - {"core"}
 WORKFLOWS = dict(zip(SUITES, ("rust-core.yml", "python-sdk.yml", "langgraph.yml", "openai-agents.yml", "google-adk.yml", "claude-agents.yml", "release-artifacts.yml")))
 FRAMEWORKS = {"langgraph": "langgraph", "langgraph_tests": "langgraph", "openai_agents": "openai_agents", "google_adk": "google_adk", "claude_agents": "claude_agents", "_claude_worker": "claude_agents"}
+# Only descriptive fields may avoid runtime tests. Unknown/build/dependency fields
+# retain the existing conservative Python-suite fan-out.
+DESCRIPTIVE_METADATA = {"readme", "description", "classifiers", "urls", "authors", "maintainers", "keywords"}
 
 
-def affected(paths: list[str]) -> set[str]:
+def affected(paths: list[str], *, descriptive_pyproject: bool = False) -> set[str]:
     """Union direct consumers and their transitive callers, including source packaging."""
     selected: set[str] = set()
     for path in paths:
@@ -22,6 +26,8 @@ def affected(paths: list[str]) -> set[str]:
         if not parts or path.startswith("/") or ".." in parts or "\\" in path:
             return set(SUITES)
         selected.add("artifacts")  # Every public input is checked against the release allowlist.
+        if path == "pyproject.toml" and descriptive_pyproject:
+            continue
         if path.endswith(".md") or path.startswith(("docs/", "assets/", "LICENSES/")) or path in {"LICENSE", "NOTICE", ".gitignore", "release-manifest.txt"}:
             continue
         if path in {"tools/ci_changes.py", "tools/test_ci_changes.py", ".github/workflows/ci.yml"} or path.startswith("src/") or path in {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "rustfmt.toml", ".rustfmt.toml"} or path.startswith(".cargo/"):
@@ -76,6 +82,24 @@ def git(root: Path, *arguments: str) -> str:
     return subprocess.check_output(["git", *arguments], cwd=root, text=True, stderr=subprocess.DEVNULL)
 
 
+def descriptive_pyproject_change(root: Path, base: str, head: str) -> bool:
+    """Prove that committed TOML differs only in known descriptive fields."""
+    try:
+        snapshots = []
+        for revision in (base, head):
+            data = tomllib.loads(git(root, "show", revision + ":pyproject.toml"))
+            project = data.get("project")
+            if not isinstance(project, dict):
+                return False
+            for name in DESCRIPTIVE_METADATA:
+                project.pop(name, None)
+            # JSON preserves scalar types (e.g. true versus 1), unlike dict equality.
+            snapshots.append(json.dumps(data, sort_keys=True, allow_nan=False))
+        return snapshots[0] == snapshots[1]
+    except (ValueError, TypeError, subprocess.CalledProcessError):
+        return False
+
+
 def detect(root: Path, event: dict, name: str, sha: str, force_full: bool = False) -> dict:
     if not re.fullmatch(r"[a-f0-9]{40}", sha) or git(root, "rev-parse", "HEAD").strip() != sha:
         raise ValueError("CI checkout must match its exact source commit")
@@ -97,8 +121,9 @@ def detect(root: Path, event: dict, name: str, sha: str, force_full: bool = Fals
         if name == "pull_request":
             base = git(root, "merge-base", base, head).strip()
         # No rename detection: renamed files appear as deletion + addition, routing both paths.
-        paths = git(root, "diff", "--no-renames", "--name-only", "-z", base, head, "--").split("\0")
-        selected = affected([path for path in paths if path])
+        paths = [path for path in git(root, "diff", "--no-renames", "--name-only", "-z", base, head, "--").split("\0") if path]
+        descriptive = "pyproject.toml" in paths and descriptive_pyproject_change(root, base, head)
+        selected = affected(paths, descriptive_pyproject=descriptive)
         return {"sha": sha, "full": selected == set(SUITES), "suites": [suite for suite in SUITES if suite in selected], "reason": "changed paths and transitive consumers"}
     except (KeyError, TypeError, ValueError, subprocess.CalledProcessError):
         return {"sha": sha, "full": True, "suites": list(SUITES), "reason": "diff unavailable; conservative full validation"}
