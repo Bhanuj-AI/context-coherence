@@ -4,23 +4,43 @@
 
 Choose the base SDK to learn selective recomputation. Add a framework when integrating an existing agent application; add native providers or persistence only for their specific execution or recovery requirements. No separate database service is needed.
 
-Release candidates are local files. No public package upload or release tag is part of these instructions. Install a wheel matching the interpreter, operating system and architecture you actually use; consult the [validated configuration matrix](capabilities.md).
+The base Python distribution is **`context-coherence`** and its import namespace is **`co2`**. Install a wheel matching standard GIL-enabled CPython 3.11–3.14, operating system and architecture; consult the [configuration matrix](capabilities.md).
 
-## Run example
-
-From the repository root, create an isolated development installation:
+## Install from PyPI
 
 ```sh
 python -m venv .venv
 . .venv/bin/activate
-python -m pip install maturin==1.10.2
-maturin develop --locked
+python -m pip install context-coherence
+```
+
+Pin a release when you need a fixed application environment:
+
+```sh
+python -m pip install 'context-coherence==0.1.0'
+python -c "import co2; print(co2.Coherence)"
+```
+
+Compatible wheels require no Rust compiler. The base installation has no mandatory Python runtime dependencies and includes neither SQLite persistence, native runtime providers nor agent frameworks. The [standalone example](package-description.md#track-changing-context) runs without a repository checkout.
+
+## Run example
+
+From a source checkout, after installing the SDK:
+
+```sh
 python examples/quickstart.py
 ```
 
-Use standard GIL-enabled CPython 3.11–3.14, Rust/Cargo 1.95+ and a working native C toolchain. Python development headers/libraries must be available for source builds. First-time builds need access to pinned Cargo crates and Maturin and may take several minutes; installing a reviewed compatible wheel does not require compiling the SDK yourself. See the exact [platform matrix](capabilities.md).
+Expected counters are eligibility **2**, credit **1**, recommendation **2**, with credit reuse and a late-result rejection. The [guided quickstart](quickstart.md) explains the workflow. It needs no model credentials or optional packages.
 
-You have installed an in-memory authority and run a synthetic lending workflow. Expected counters are eligibility **2**, credit **1**, recommendation **2**, with credit reuse and a late-result rejection. The [guided quickstart](quickstart.md) explains why. It needs no model credentials or optional packages.
+For an editable development installation:
+
+```sh
+python -m pip install maturin==1.10.2
+maturin develop --locked
+```
+
+Source builds need Rust/Cargo 1.95+, a working native C toolchain and Python development headers/libraries. First-time compilation needs the pinned Cargo crates and build backend and can take several minutes.
 
 ## Build Base Memory Mode
 
@@ -44,7 +64,7 @@ The verifier rejects an editable source import. Base mode needs neither SQLite, 
 
 ## Choose Native Features
 
-All variants own the **same** `co2` module through one distribution, **`context-coherence`**. Install one variant per environment. Feature wheels use distinct private local versions; only base wheels are intended for a future public package index.
+All variants own the **same** `co2` module through one distribution, **`context-coherence`**. Install one variant per environment. Feature wheels use distinct private local versions; only base wheels and the source distribution belong on the public package index.
 
 | Builder variant | Native features | Candidate version | Additional runtime |
 | --- | --- | --- | --- |
@@ -78,7 +98,16 @@ Stop application processes and close authorities before replacing a native exten
 
 ## Add Framework Dependencies
 
-After verifying the native SDK, install the existing optional extra for LangGraph, OpenAI Agents, Google ADK or Claude Agents using the chosen wheel/version. Follow the corresponding [Build tutorials](examples.md#integrate-agent-frameworks). For local development, for example, `maturin develop --locked --extras langgraph` installs the existing LangGraph extra.
+After verifying the native SDK, install the existing optional extra for LangGraph, OpenAI Agents, Google ADK or Claude Agents using the chosen wheel/version. Follow the corresponding [Build tutorials](examples.md#integrate-agent-frameworks). For example:
+
+```sh
+python -m pip install 'context-coherence[langgraph]==0.1.0'
+python -m pip install 'context-coherence[openai-agents]==0.1.0'
+python -m pip install 'context-coherence[google-adk]==0.1.0'
+python -m pip install 'context-coherence[claude-agents]==0.1.0'
+```
+
+For local development, `maturin develop --locked --extras langgraph` installs the LangGraph extra.
 
 For a reviewed wheel, use `python -m pip install "/path/to/the/matching.whl[langgraph]"`, substituting the actual filename; use the corresponding `openai-agents`, `google-adk` or `claude-agents` extra when needed. Keep the full native variant identity when selecting a file. Ordinary tests and synthetic examples need no model API credentials.
 

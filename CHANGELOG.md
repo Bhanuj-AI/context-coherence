@@ -2,7 +2,7 @@
 
 [06 — Reference](docs/reference.md) · [Explore documentation](docs/README.md)
 
-## Unreleased — proposed 0.1.0
+## 0.1.0
 
 - Provide the authoritative Rust coherence core, typed Python SDK, optional agent-framework integrations and two reviewed native reference providers.
 - Preserve explicit dependency provenance, atomic publication, selective execution-aware planning and conservative runtime observation.
@@ -14,4 +14,4 @@
 - Distinguish private native-feature wheels through local version labels; keep the default SDK free of mandatory SQLite, providers and frameworks.
 - Add audited source/wheel inputs, build provenance, third-party notices, security/contribution guidance and a controlled candidate pipeline.
 
-No public package or release tag has been created. Platform and feature claims are limited to the [support matrix](docs/capabilities.md); see [proposed release notes](docs/release-notes.md).
+The Python distribution is `context-coherence`; its import namespace remains `co2`. Install version `0.1.0` with `python -m pip install 'context-coherence==0.1.0'`. Platform and feature claims are limited to the [support matrix](docs/capabilities.md); see [release notes](docs/release-notes.md).

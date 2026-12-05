@@ -212,6 +212,7 @@ docs/lifecycle-management.md
 docs/llm-experiment.md
 docs/openai-agents-integration.md
 docs/operations.md
+docs/package-description.md
 docs/performance.md
 docs/planning-and-identities.md
 docs/provider-development.md

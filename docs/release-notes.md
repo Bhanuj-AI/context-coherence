@@ -1,8 +1,8 @@
-# Review Proposed Release Notes
+# Read 0.1.0 Release Notes
 
 [06 — Reference](reference.md) · [Explore documentation](README.md)
 
-The proposed initial version is **0.1.0**. Artifacts are release candidates for owner review; this document does not announce publication or authorize a release.
+**Co2 0.1.0** introduces the `context-coherence` Python distribution. Install it with `python -m pip install context-coherence` and import `co2`. The public base package provides in-memory coherence with optional framework dependencies.
 
 ## Use Existing Capabilities
 
@@ -14,7 +14,7 @@ Execution-aware plans distinguish reuse, refresh, recomputation, human revalidat
 
 Detailed plans and artifact explanations now default to a 16 MiB causal-model budget. Oversized calls raise the typed budget error without returning partial detail. Use action plans or targeted inspection, or deliberately increase the allowance with memory headroom. The Rust error enum has an additional variant requiring downstream exhaustive matches to be updated.
 
-Native feature builds use explicit private local versions. Only the lightweight base distribution is a future public-index candidate. Extras cannot activate missing native features. See [installation and upgrade contracts](installation.md).
+Native feature builds use explicit private local versions. Only the lightweight base distribution and source archive belong on the public package index. Extras cannot activate missing native features. See [installation and upgrade contracts](installation.md).
 
 The binding security update uses PyO3 0.29.0; domain contracts, storage schema/codecs and provider SPI 1.0 remain unchanged. Linux durable operation is restricted to the documented native ARM64 or x86_64/glibc/ext4 boundaries, including explicit EBS-backed process-recovery qualification. Other filesystems and unvalidated architectures remain unsupported for durability.
 

@@ -13,7 +13,7 @@ python -m pip install /path/to/the/matching.whl
 python tools/verify_installation.py --variant base --wheel /path/to/the/matching.whl
 ```
 
-After that version has actually been published, public-index installation uses:
+Install the base package or an optional framework extra from PyPI:
 
 ```sh
 python -m pip install 'context-coherence==0.1.0'
@@ -23,7 +23,7 @@ python -m pip install 'context-coherence[google-adk]==0.1.0'
 python -m pip install 'context-coherence[claude-agents]==0.1.0'
 ```
 
-These public-index commands are prospective, not an announcement of publication. Extras install optional Python dependencies; they cannot activate persistence or native providers absent from a base wheel. Build requirements and local installation remain in the [installation guide](installation.md).
+Extras install optional Python dependencies; they cannot activate persistence or native providers absent from a base wheel. Build requirements and local installation remain in the [installation guide](installation.md).
 
 ## Match supported platforms
 
@@ -73,7 +73,7 @@ Base wheels contain no runtime providers or SQLite feature. For a feature build,
 
 The public base candidate uses GitHub-hosted runners and promotes source-bound artifacts without rebuilding during publication. Checks cover the complete supported base-wheel matrix, clean installations, native/provider regressions, dependency policies, package identities, source revisions, checksums and candidate freshness. Private feature wheels are excluded from public publication. Routine CI uses path selection; every release candidate runs the complete routine suites again for its exact source commit before it can be promoted.
 
-Publication is manual. The same validated artifact bytes must pass TestPyPI installation checks before explicitly approved production publication. SHA-pinned actions use short-lived OIDC credentials only in publishing jobs and produce provenance attestations; persistent PyPI API tokens are not required. Required approvals, serialized publication and duplicate rejection remain enforced by the release workflow. No push or tag automatically publishes a package.
+Publication is manual. The same validated artifact bytes must pass TestPyPI installation checks before administrator-authorised production publication. SHA-pinned actions use short-lived OIDC credentials only in publishing jobs and produce provenance attestations; persistent PyPI API tokens are not required. Administrator-owned manual dispatch, main-only deployment restrictions, serialized publication and duplicate rejection remain enforced by the release workflow. No push or tag automatically publishes a package.
 
 ## Audit Locked Components
 

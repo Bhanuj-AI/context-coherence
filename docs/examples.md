@@ -53,7 +53,7 @@ To add a shared dependency, include its resource in the invocation and in both t
 
 Without a publication check, a slow assessment can overwrite newer reasoning. The host may execute work concurrently, but each result must pass Co2's atomic completion validation. The quickstart uses an actual worker thread and events to demonstrate the race; independent assessment agents in the framework examples overlap asynchronously.
 
-If `StaleDependencyError` rejects a direct SDK result, do not relabel it with the new source version. Abandon that invocation if it will not complete; capture fresh context and new identities for eligible replacement work. Adapters perform their captured-attempt cleanup on failure. Cancellation of external inference remains separate. A plan does not reserve inputs or prevent updates after it was read. See [publication guarantees](../ARCHITECTURE.md#atomic-registration-and-validity) and [failure handling](operations.md#handle-failures-before-retrying).
+If `StaleDependencyError` rejects a direct SDK result, do not relabel it with the new source version. Abandon that invocation if it will not complete; capture fresh context and new identities for eligible replacement work. Adapters perform their captured-attempt cleanup on failure. Cancellation of external inference remains separate. A plan does not reserve inputs or prevent updates after it was read. See [publication guarantees](../ARCHITECTURE.md#atomic-registration-and-validity) and [failure handling](operations.md#failures-handling).
 
 ## Control reasoning and consequential work
 
