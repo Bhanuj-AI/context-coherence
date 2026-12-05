@@ -25,6 +25,7 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "Bhanuj-AI/context-coherence"
 WORKFLOW = ".github/workflows/release-candidate.yml"
+PUBLISH_WORKFLOW = ".github/workflows/release.yml"
 PROJECT = "context-coherence"
 PYTHONS = ("3.11", "3.12", "3.13", "3.14")
 PLATFORMS = {"ubuntu-24.04": "manylinux_2_34_x86_64", "ubuntu-24.04-arm": "manylinux_2_34_aarch64", "macos-26": "macosx_11_0_arm64"}
@@ -278,21 +279,29 @@ def validate_environments() -> dict:
         require(env.get("deployment_branch_policy") == {"protected_branches": False, "custom_branch_policies": True}, "restrict release environments to explicit main branch")
         rules = github("environments/" + name + "/deployment-branch-policies").get("branch_policies", [])
         require(len(rules) == 1 and rules[0].get("name") == "main" and rules[0].get("type") == "branch", "unexpected deployment branch restriction")
-        if name in ("release-candidate-review", "pypi"):
-            require(any(x.get("type") == "required_reviewers" and x.get("reviewers") for x in env.get("protection_rules", [])), "required release reviewers missing")
-            require(env.get("can_admins_bypass") is False, "release approval must disallow admin bypass")
     return environments
 
 
-def approval(run_id: int, environment: str, environment_id: int) -> None:
-    reviews = request_json(f"https://api.github.com/repos/{REPOSITORY}/actions/runs/{run_id}/approvals", github=True, array=True)
-    require(isinstance(reviews, list), "missing approval history")
-    require(any(row.get("state") == "approved" and any(env.get("name") == environment and env.get("id") == environment_id for env in row.get("environments", [])) for row in reviews), "explicit environment approval missing")
+def validate_dispatch(run_id: int, commit: str, workflow: str) -> dict:
+    """Verify administrator-owned manual intent, including the identity of rerun actors."""
+    require(type(run_id) is int and run_id > 0, "invalid dispatch run id")
+    run = github(f"actions/runs/{run_id}")
+    require(run.get("id") == run_id, "dispatch run identity differs")
+    require(run.get("repository", {}).get("full_name") == REPOSITORY and run.get("head_repository", {}).get("full_name") == REPOSITORY, "foreign dispatch repository")
+    require(run.get("path") == workflow and run.get("event") == "workflow_dispatch" and run.get("head_branch") == "main", "administrator manual dispatch on main required")
+    require(run.get("head_sha") == commit, "dispatch source commit differs")
+    for field in ("actor", "triggering_actor"):
+        actor = run.get(field, {})
+        login = actor.get("login", "")
+        require(actor.get("type") == "User" and re.fullmatch(r"[A-Za-z0-9-]{1,39}", login), "human administrator dispatch identity required")
+        permissions = github(f"collaborators/{login}/permission")
+        require(permissions.get("permission") == "admin" and permissions.get("user", {}).get("login", "").lower() == login.lower(), "release dispatcher must remain a repository administrator")
+    return run
 
 
 def validate_run(run_id: int, commit: str, attempt: int | None = None) -> tuple[dict, dict]:
     require(type(run_id) is int and run_id > 0, "invalid run id")
-    run = github(f"actions/runs/{run_id}")
+    run = validate_dispatch(run_id, commit, WORKFLOW)
     require(run.get("repository", {}).get("full_name") == REPOSITORY and run.get("head_repository", {}).get("full_name") == REPOSITORY, "foreign candidate repository")
     require(run.get("path") == WORKFLOW and run.get("event") == "workflow_dispatch" and run.get("head_branch") == "main", "untrusted candidate workflow/ref/event")
     require(run.get("head_sha") == commit and run.get("status") == "completed" and run.get("conclusion") == "success", "candidate run not successfully completed for source commit")
@@ -313,8 +322,7 @@ def validate_run(run_id: int, commit: str, attempt: int | None = None) -> tuple[
     require(bool(pushes), "required source CI missing: ci.yml")
     latest = max(pushes, key=lambda run: run["id"])
     require(latest.get("status") == "completed" and latest.get("conclusion") == "success", "required source CI not successful: ci.yml")
-    environments = validate_environments()
-    approval(run_id, "release-candidate-review", environments["release-candidate-review"]["id"])
+    validate_environments()
     return run, artifact
 
 
@@ -362,7 +370,7 @@ def index_state(bundle: Path, index: str, release_version: str, *, present: bool
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("command", choices=["inspect-run", "extract-source", "assemble", "verify", "index"])
+    parser.add_argument("command", choices=["check-dispatch", "inspect-run", "extract-source", "assemble", "verify", "index"])
     parser.add_argument("--run-id", type=int)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--version", required=True)
@@ -377,7 +385,12 @@ def main() -> None:
     require(os.environ.get("GITHUB_REPOSITORY") == REPOSITORY and os.environ.get("GITHUB_REF") == "refs/heads/main" and os.environ.get("GITHUB_SHA") == args.commit, "release must run on matching main commit in owner repository")
     require(args.version == version(), "requested version differs from source")
     hashes = inventory(args.commit)
-    if args.command == "inspect-run":
+    if args.command == "check-dispatch":
+        validate_dispatch(int(os.environ["GITHUB_RUN_ID"]), args.commit, WORKFLOW)
+        validate_environments()
+        output("admin-dispatch", "verified")
+    elif args.command == "inspect-run":
+        validate_dispatch(int(os.environ["GITHUB_RUN_ID"]), args.commit, PUBLISH_WORKFLOW)
         _, artifact = validate_run(args.run_id, args.commit)
         output("artifact-id", artifact["id"])
     elif args.command == "extract-source":
@@ -400,9 +413,7 @@ def main() -> None:
         require(data["run_id"] == args.run_id, "candidate run substitution")
         if args.online:
             validate_run(args.run_id, args.commit, data["run_attempt"])
-            if os.environ.get("GITHUB_JOB") == "pypi":
-                environment = github("environments/pypi")
-                approval(int(os.environ["GITHUB_RUN_ID"]), "pypi", environment["id"])
+            validate_dispatch(int(os.environ["GITHUB_RUN_ID"]), args.commit, PUBLISH_WORKFLOW)
         if args.command == "index":
             require(args.index is not None, "index required")
             output("state", index_state(args.bundle, args.index, args.version, present=args.present))

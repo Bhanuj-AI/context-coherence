@@ -20,7 +20,7 @@ on:
         type: string
         required: true
       publish_to_pypi:
-        description: Request production promotion after TestPyPI validation and environment approval
+        description: Authorise production promotion after TestPyPI validation (repository administrators only)
         type: boolean
         default: false
         required: true
@@ -51,7 +51,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.14'
-      - name: Reject unqualified runs and missing owner controls
+      - name: Verify administrator dispatch, qualified runs and branch controls
         id: candidate
         env:
           GH_TOKEN: ${{ github.token }}
@@ -178,7 +178,7 @@ jobs:
           name: verified-candidate
           path: ${{ runner.temp }}/candidate
           digest-mismatch: error
-      - name: Recheck approval controls, source, expiry, indexes and bytes
+      - name: Recheck administrator authorisation, source, expiry, indexes and bytes
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

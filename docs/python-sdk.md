@@ -22,7 +22,7 @@ python -m unittest discover -s python_tests -v
 python examples/lending.py
 ```
 
-`maturin develop` installs into the active environment. Alternatively, `python tools/build_release.py --variant base --interpreter python --out wheels/base` produces a local wheel; install the exact compatible file printed by the builder. A source distribution can be built with `maturin sdist`. Native dependencies are exactly locked; the binding uses pinned PyO3 0.29.0; `bindings/python/Cargo.lock` independently locks the native bridge. No package has been published.
+`maturin develop` installs into the active environment. Alternatively, `python tools/build_release.py --variant base --interpreter python --out wheels/base` produces a local wheel; install the exact compatible file printed by the builder. A source distribution can be built with `maturin sdist`. Native dependencies are exactly locked; the binding uses pinned PyO3 0.29.0; `bindings/python/Cargo.lock` independently locks the native bridge. The public distribution is installed with `python -m pip install context-coherence`; use `import co2`.
 
 ## Capture and publish result
 

@@ -24,7 +24,7 @@ Use these contracts after the [concepts](concepts.md) and [tutorials](examples.m
 | Security reporting and deployment trust | [Security policy](../SECURITY.md) |
 | Contributions, test boundaries and CI | [Contributing](../CONTRIBUTING.md); [framework tests](../agent_frameworks_tests/README.md); [CI scope](../ARCHITECTURE.md#continuous-integration) |
 | Proposed release behavior and compatibility | [Release notes](release-notes.md); [changelog](../CHANGELOG.md) |
-| Terminology | [Glossary](concepts.md#define-terms) |
+| Terminology | [Glossary](concepts.md#terms) |
 | Licensing and redistribution | [License](../LICENSE); [notice](../NOTICE); [third-party notices](../THIRD_PARTY_NOTICES.md) |
 
-The SDK is not published to PyPI. Reference availability does not constitute universal platform readiness, an external-effect guarantee or approval to publish packages. Validate the exact native variant and deployment boundary you intend to use.
+Install the Python SDK with `python -m pip install context-coherence`. Reference availability does not constitute universal platform readiness, an external-effect guarantee or approval to publish packages. Validate the exact native variant and deployment boundary you intend to use.

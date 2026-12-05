@@ -687,7 +687,7 @@ All native domain exceptions below are exported from `co2`. Their base is `Co2Er
 | `StorageCapacityError`, `StorageRolledBackError` | Confirmed rollback retains prior usable state; handle storage pressure before eligible retry. |
 | `AuthorityFaultedError` | Outcome may be uncertain. Close, reopen a new instance and reconcile; do not blindly repeat publication or effects. |
 
-`StoreInUseError`, `UnsupportedStorageError`, `StorageCapacityError` and `StorageRolledBackError` subclass `StorageError`, which subclasses `Co2Error`. Other domain exceptions subclass `Co2Error` directly. `EvidenceAdmissionError` groups native `AdmissionFailure` reasons; see the [binding/failure table](atomic-evidence-admission.md#handle-admission-failures).
+`StoreInUseError`, `UnsupportedStorageError`, `StorageCapacityError` and `StorageRolledBackError` subclass `StorageError`, which subclasses `Co2Error`. Other domain exceptions subclass `Co2Error` directly. `EvidenceAdmissionError` groups native `AdmissionFailure` reasons; see the [binding/failure table](atomic-evidence-admission.md#admission-failures).
 
 ## Use optional modules
 

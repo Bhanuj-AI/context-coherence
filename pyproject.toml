@@ -22,9 +22,14 @@ keywords = [
     "selective-recomputation",
     "agent-reliability"
 ]
-readme = "README.md"
+readme = { file = "docs/package-description.md", content-type = "text/markdown" }
 requires-python = ">=3.11,<3.15"
 classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Programming Language :: Rust",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+  "Typing :: Typed",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
@@ -55,7 +60,9 @@ module-name = "co2._native"
 features = ["extension-module"]
 
 [project.urls]
-Homepage = "https://co2.bhanuj.ai"
+Homepage = "https://github.com/Bhanuj-AI/context-coherence"
+Documentation = "https://github.com/Bhanuj-AI/context-coherence/blob/main/docs/README.md"
+Changelog = "https://github.com/Bhanuj-AI/context-coherence/blob/main/CHANGELOG.md"
 Repository = "https://github.com/Bhanuj-AI/context-coherence"
 Issues = "https://github.com/Bhanuj-AI/context-coherence/issues"
 Maintainer = "https://bhanuj.ai"

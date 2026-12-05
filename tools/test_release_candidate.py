@@ -157,13 +157,13 @@ class CandidateContracts(unittest.TestCase):
 
 class GitHubContracts(unittest.TestCase):
     def setUp(self) -> None:
-        self.approval_patch = patch.object(rc, "approval"); self.approval_mock = self.approval_patch.start(); self.addCleanup(self.approval_patch.stop)
-        self.run={'repository':{'full_name':rc.REPOSITORY},'head_repository':{'full_name':rc.REPOSITORY},'path':rc.WORKFLOW,'event':'workflow_dispatch','head_branch':'main','head_sha':COMMIT,'status':'completed','conclusion':'success','run_attempt':1,'created_at':rc.now().isoformat()}
+        self.run={'id':42,'actor':{'login':'owner','type':'User'},'triggering_actor':{'login':'owner','type':'User'},'repository':{'full_name':rc.REPOSITORY},'head_repository':{'full_name':rc.REPOSITORY},'path':rc.WORKFLOW,'event':'workflow_dispatch','head_branch':'main','head_sha':COMMIT,'status':'completed','conclusion':'success','run_attempt':1,'created_at':rc.now().isoformat()}
         self.jobs={'total_count':len(rc.JOBS),'jobs':[{'name':n,'status':'completed','conclusion':'success'} for n in rc.JOBS]}
         self.artifacts={'total_count':1,'artifacts':[{'id':17,'name':'release-candidate-42-1','expired':False,'expires_at':(rc.now()+timedelta(days=1)).isoformat(),'digest':'sha256:'+'0'*64}]}
 
     def response(self,path: str) -> dict:
         if path=='actions/runs/42':return self.run
+        if path.startswith('collaborators/') and path.endswith('/permission'):return {'permission':'admin','user':{'login':path.split('/')[1]}}
         if '/jobs?' in path:return self.jobs
         if '/artifacts?' in path:return self.artifacts
         if path.startswith('actions/workflows/ci.yml/runs?'):return {'workflow_runs':[{'id':7,'head_sha':COMMIT,'head_branch':'main','status':'completed','conclusion':'success'}]}
@@ -227,16 +227,14 @@ class GitHubContracts(unittest.TestCase):
         with patch.object(rc, 'github', side_effect=self.response), self.assertRaisesRegex(ValueError, 'incomplete'):
             rc.validate_run(42, COMMIT)
 
-    def test_environment_missing_approval_bypass_or_broad_ref_rejects(self) -> None:
-        for mode in ['reviewers','bypass','branches']:
-            def response(path):
-                d=self.response(path)
-                if path=='environments/pypi':
-                    if mode=='reviewers':d['protection_rules']=[]
-                    if mode=='bypass':d['can_admins_bypass']=True
-                if mode=='branches' and path.endswith('/deployment-branch-policies'):d['branch_policies']=[{'name':'*','type':'branch'}]
-                return d
-            with self.subTest(mode=mode),patch.object(rc,'github',side_effect=response),self.assertRaises(ValueError):rc.validate_run(42,COMMIT)
+    def test_environment_broad_ref_rejects(self) -> None:
+        def response(path):
+            data = self.response(path)
+            if path.endswith('/deployment-branch-policies'):
+                data['branch_policies'] = [{'name': '*', 'type': 'branch'}]
+            return data
+        with patch.object(rc, 'github', side_effect=response), self.assertRaisesRegex(ValueError, 'branch restriction'):
+            rc.validate_run(42, COMMIT)
 
     def test_source_inventory_requires_exact_clean_commit(self) -> None:
         with tempfile.TemporaryDirectory() as directory,patch.object(rc.subprocess,'check_output',return_value='b'*40+'\n'):
@@ -274,22 +272,53 @@ class WorkflowContracts(unittest.TestCase):
         self.assertEqual(len(rc.JOBS), 32)
         self.assertIn('full: true', text)
 
-class ApprovalContracts(unittest.TestCase):
-    def test_branch_restrictions_alone_do_not_establish_release_approval(self) -> None:
-        def response(path):
-            if path.endswith('/deployment-branch-policies'):
-                return {'branch_policies': [{'name': 'main', 'type': 'branch'}]}
-            return {'id': 11, 'can_admins_bypass': False,
-                    'deployment_branch_policy': {'protected_branches': False, 'custom_branch_policies': True},
-                    'protection_rules': [{'type': 'branch_policy'}]}
-        with patch.object(rc, 'github', side_effect=response), self.assertRaisesRegex(ValueError, 'reviewers missing'):
-            rc.validate_environments()
+class DispatchApprovalContracts(unittest.TestCase):
+    def metadata(self):
+        return {'id':42,'repository':{'full_name':rc.REPOSITORY},'head_repository':{'full_name':rc.REPOSITORY},'path':rc.WORKFLOW,'event':'workflow_dispatch','head_branch':'main','head_sha':COMMIT,'actor':{'login':'owner','type':'User'},'triggering_actor':{'login':'owner','type':'User'}}
 
-    def test_approved_environment_identity_is_required(self) -> None:
-        rows=[{"state":"approved","environments":[{"name":"pypi","id":11}]}]
-        with patch.object(rc,"request_json",return_value=rows):rc.approval(42,"pypi",11)
-        for value in [[],[{"state":"rejected","environments":[{"name":"pypi","id":11}]}],[{"state":"approved","environments":[{"name":"pypi","id":12}]}],[{"state":"approved","environments":[{"name":"other","id":11}]}]]:
-            with patch.object(rc,"request_json",return_value=value),self.assertRaisesRegex(ValueError,"approval"):rc.approval(42,"pypi",11)
+    def response(self, run, permission='admin'):
+        def get(path):
+            if path == 'actions/runs/42': return run
+            if path.startswith('collaborators/'):
+                return {'permission':permission,'user':{'login':path.split('/')[1]}}
+            raise AssertionError(path)
+        return get
+
+    def test_admin_dispatch_is_verified_from_github(self):
+        run = self.metadata()
+        with patch.object(rc,'github',side_effect=self.response(run)):
+            self.assertEqual(rc.validate_dispatch(42,COMMIT,rc.WORKFLOW),run)
+
+    def test_write_maintain_read_and_revoked_permissions_reject(self):
+        for role in ['write','maintain','read','none']:
+            with self.subTest(role=role), patch.object(rc,'github',side_effect=self.response(self.metadata(),role)), self.assertRaisesRegex(ValueError,'administrator'):
+                rc.validate_dispatch(42,COMMIT,rc.WORKFLOW)
+
+    def test_foreign_source_workflow_ref_and_automated_events_reject(self):
+        for change in [{'id':43},{'head_sha':'b'*40},{'path':rc.PUBLISH_WORKFLOW},{'event':'push'},{'event':'pull_request'},{'head_branch':'topic'},{'repository':{'full_name':'other/repo'}}]:
+            run=self.metadata();run.update(change)
+            with self.subTest(change=change),patch.object(rc,'github',side_effect=self.response(run)),self.assertRaises(ValueError):
+                rc.validate_dispatch(42,COMMIT,rc.WORKFLOW)
+
+    def test_missing_bot_and_substituted_actor_identity_reject(self):
+        for actor in [{},{'login':'owner','type':'Bot'},{'login':'../escape','type':'User'}]:
+            run=self.metadata();run['actor']=actor
+            with patch.object(rc,'github',side_effect=self.response(run)),self.assertRaises(ValueError):rc.validate_dispatch(42,COMMIT,rc.WORKFLOW)
+        with patch.object(rc,'github',side_effect=lambda path:self.metadata() if path=='actions/runs/42' else {'permission':'admin','user':{'login':'other'}}),self.assertRaises(ValueError):
+            rc.validate_dispatch(42,COMMIT,rc.WORKFLOW)
+
+    def test_non_admin_rerun_cannot_borrow_original_admin_identity(self):
+        run=self.metadata();run['triggering_actor']={'login':'writer','type':'User'}
+        get=self.response(run)
+        with patch.object(rc,'github',side_effect=lambda path:{'permission':'write','user':{'login':'writer'}} if path=='collaborators/writer/permission' else get(path)),self.assertRaisesRegex(ValueError,'administrator'):
+            rc.validate_dispatch(42,COMMIT,rc.WORKFLOW)
+
+    def test_main_only_environments_still_required(self):
+        def get(path):
+            if path.endswith('/deployment-branch-policies'):return {'branch_policies':[{'name':'main','type':'branch'}]}
+            return {'deployment_branch_policy':{'protected_branches':False,'custom_branch_policies':True},'protection_rules':[],'can_admins_bypass':True}
+        with patch.object(rc,'github',side_effect=get):self.assertEqual(len(rc.validate_environments()),3)
+        with patch.object(rc,'github',return_value={}),self.assertRaises(ValueError):rc.validate_environments()
 
 class SourceInventoryContracts(unittest.TestCase):
     def test_inventory_binds_clean_commit_and_exact_tracked_allowlist(self) -> None:

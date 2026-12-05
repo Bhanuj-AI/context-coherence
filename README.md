@@ -168,19 +168,23 @@ This recurring example uses synthetic data and simulated historical decisions. I
 
 ## 02 — Get started
 
-Start with the **base in-memory SDK**. Standard GIL-enabled CPython 3.11–3.14 is supported on the [validated configurations](docs/capabilities.md). Source builds need Rust/Cargo 1.95+ and a native toolchain. Packages have **not been published to PyPI**; use a local build or a reviewed compatible wheel.
-
-From the repository root, in a compatible environment:
+Install the **base in-memory SDK** with standard GIL-enabled CPython 3.11–3.14:
 
 ```sh
 python -m venv .venv
 . .venv/bin/activate
-python -m pip install maturin==1.10.2
-maturin develop --locked
+python -m pip install context-coherence
+```
+
+The distribution is named `context-coherence`; Python code uses `import co2`. Compatible wheels need no Rust compiler. See the [standalone Python example](docs/package-description.md#track-changing-context) or the [supported platform matrix](docs/capabilities.md).
+
+From a source checkout, the installed SDK can run the synthetic lending example:
+
+```sh
 python examples/quickstart.py
 ```
 
-The example asserts eligibility **2**, credit **1**, recommendation **2**, and rejection of a late result. No model provider or framework is required. First-time native compilation can take longer than the example itself.
+The example asserts eligibility **2**, credit **1**, recommendation **2**, and rejection of a late result. No model provider or framework is required. Building from source requires Rust/Cargo 1.95+ and a native C toolchain; [development and native-feature builds](docs/installation.md) remain separate from installing a wheel.
 
 [Choose an installation](docs/installation.md) → [Follow the lending quickstart](docs/quickstart.md).
 
