@@ -8,6 +8,8 @@ The base Python distribution is **`context-coherence`** and its import namespace
 
 ## Install from PyPI
 
+[Co2 v0.1.0 is available on PyPI](https://pypi.org/project/context-coherence/0.1.0/).
+
 ```sh
 python -m venv .venv
 . .venv/bin/activate

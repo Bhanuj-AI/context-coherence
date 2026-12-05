@@ -111,11 +111,7 @@ Regardless of the effective dependency strategy, publication validates the compl
 
 ## Execution-Aware Planning
 
-Context validity and execution permission are separate concerns.
-
-An artifact becoming stale does not necessarily mean that its computation should be repeated.
-
-Co2 produces explicit planning dispositions:
+Context validity and execution permission are separate concerns. An artifact becoming stale does not necessarily mean that its computation should be repeated. Co2 produces explicit planning dispositions:
 
 | Disposition | Meaning |
 |---|---|
@@ -166,7 +162,9 @@ This recurring example uses synthetic data and simulated historical decisions. I
 
 [Explore business value and fit](docs/discover.md), including when a simple application does not need Co2.
 
-## 02 — Get started
+## 02 — Get Started
+
+[Co2 v0.1.0 is available on PyPI](https://pypi.org/project/context-coherence/0.1.0/).
 
 Install the **base in-memory SDK** with standard GIL-enabled CPython 3.11–3.14:
 
