@@ -1,7 +1,7 @@
 name: Claude Agent SDK integration
 permissions:
   contents: read
-on: [push, pull_request, workflow_dispatch]
+on: [workflow_call, workflow_dispatch]
 jobs:
   claude_agents:
     runs-on: ubuntu-latest

@@ -11,7 +11,7 @@ Each suite validates one optional adapter's execution, session/attempt identity,
 | `langgraph_tests/` | `maturin develop --locked --extras langgraph` | `python -m unittest discover -s agent_frameworks_tests/langgraph_tests -v` |
 | `openai_agents/` | `maturin develop --locked --extras openai-agents` | `python -m unittest discover -s agent_frameworks_tests/openai_agents -v` |
 
-Run commands from the repository root in the intended virtual environment. Each framework has a separate [CI workflow](../.github/workflows/) and installs its own extra; running one suite does not require installing the other frameworks. These tests use the base native SDK and need no runtime enforcement providers.
+Run commands from the repository root in the intended virtual environment. Each framework has a separate reusable [CI workflow](../.github/workflows/), selected through the common CI entry or run manually, and installs its own extra; running one suite does not require installing the other frameworks. These tests use the base native SDK and need no runtime enforcement providers.
 
 With all required optional dependencies installed in a compatible environment, pytest can discover the entire boundary or a single suite:
 

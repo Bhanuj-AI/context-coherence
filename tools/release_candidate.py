@@ -28,8 +28,9 @@ WORKFLOW = ".github/workflows/release-candidate.yml"
 PROJECT = "context-coherence"
 PYTHONS = ("3.11", "3.12", "3.13", "3.14")
 PLATFORMS = {"ubuntu-24.04": "manylinux_2_34_x86_64", "ubuntu-24.04-arm": "manylinux_2_34_aarch64", "macos-26": "macosx_11_0_arm64"}
-ROUTINE = ("rust-core.yml", "python-sdk.yml", "langgraph.yml", "openai-agents.yml", "google-adk.yml", "claude-agents.yml", "release-artifacts.yml")
-JOBS = {"source", "audits", "assemble", "native-macos-arm64-apfs"} | {f"memory-{host}-{py}" for host in PLATFORMS for py in PYTHONS}
+# Full routine suites are required inside the candidate run, even for docs-only source changes.
+FULL_CI_JOBS = {"changes", "CI", "core / core", "artifacts / source-and-wheel"} | {f"sdk / sdk ({py})" for py in PYTHONS} | {f"{suite} / {job} ({py})" for suite, job in (("langgraph", "integration"), ("openai_agents", "openai_agents"), ("google_adk", "google_adk"), ("claude_agents", "claude_agents")) for py in ("3.11", "3.14")}
+JOBS = {"source", "audits", "assemble", "native-macos-arm64-apfs"} | {f"memory-{host}-{py}" for host in PLATFORMS for py in PYTHONS} | {"full-ci / " + name for name in FULL_CI_JOBS}
 MAX_AGE = timedelta(days=7)
 MAX_BYTES = 128 * 1024 * 1024
 
@@ -306,12 +307,12 @@ def validate_run(run_id: int, commit: str, attempt: int | None = None) -> tuple[
     require(len(selected) == 1, "sealed candidate artifact missing or ambiguous")
     artifact = selected[0]
     require(artifact.get("expired") is False and timestamp(artifact["expires_at"]) > now() and re.fullmatch(r"sha256:[a-f0-9]{64}", artifact.get("digest", "")), "candidate artifact expired or lacks transport digest")
-    for workflow in ROUTINE:
-        runs = github(f"actions/workflows/{workflow}/runs?head_sha={commit}&event=push&per_page=100").get("workflow_runs", [])
-        runs = [x for x in runs if x.get("head_sha") == commit and x.get("head_branch") == "main"]
-        require(bool(runs), "required source CI missing: " + workflow)
-        latest = max(runs, key=lambda x: x["id"])
-        require(latest.get("status") == "completed" and latest.get("conclusion") == "success", "required source CI not successful: " + workflow)
+    # A filtered push run is an additional status gate, never a substitute for full candidate jobs.
+    pushes = github(f"actions/workflows/ci.yml/runs?head_sha={commit}&event=push&per_page=100").get("workflow_runs", [])
+    pushes = [run for run in pushes if run.get("head_sha") == commit and run.get("head_branch") == "main"]
+    require(bool(pushes), "required source CI missing: ci.yml")
+    latest = max(pushes, key=lambda run: run["id"])
+    require(latest.get("status") == "completed" and latest.get("conclusion") == "success", "required source CI not successful: ci.yml")
     environments = validate_environments()
     approval(run_id, "release-candidate-review", environments["release-candidate-review"]["id"])
     return run, artifact

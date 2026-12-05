@@ -287,13 +287,13 @@ Logical collection retains full reference closure and all replay/generation/revo
 
 ## Continuous Integration
 
-Seven routine GitHub Actions workflows in `.github/workflows/` validate the Rust core, Python packaging boundary, source artifacts and optional agent framework integrations. They run on pushes, pull requests and manual invocation (`workflow_dispatch`), using Ubuntu and Rust 1.95.0; their Python matrices expand to 14 jobs on an ordinary push. The separate candidate workflow is manual-only. They build and test the library without publishing packages or deploying services.
+The [CI entry workflow](.github/workflows/ci.yml) runs on every push and pull request. A standard-library [path detector](tools/ci_changes.py) selects the affected suites and their shared/transitive consumers, then calls seven existing [reusable workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows). Manual runs and release qualification run every suite. A full routine run has 14 validation jobs plus detection and the final `CI` gate; a documentation-only change runs packaging checks plus those two lightweight jobs. No workflow-level path filter can leave the required gate pending.
 
 | Workflow | Purpose and checks | Python matrix |
 | --- | --- | --- |
 | [Rust core](.github/workflows/rust-core.yml) | Checks Rust formatting, rejects Clippy warnings, runs default-feature Core tests and executes the selective-planning example. | Not required |
 | [Python SDK](.github/workflows/python-sdk.yml) | Checks Rust/bridge formatting and bridge Clippy; runs default and provider-admission Core tests, provider-host tests and expression-provider tests; builds and installs a base wheel; checks dependency consistency, SDK behavior, Rust/Python parity, the lending example and Python types. Verifies the base installation has no LangGraph, Wasmtime or compiled runtime providers. | 3.11, 3.12, 3.13, 3.14 |
-| [LangGraph integration](.github/workflows/langgraph.yml) | Installs the optional LangGraph extra, runs integration tests and the synthetic lending graph, and checks SDK/integration Python types. | 3.11, 3.14 |
+| [LangGraph integration](.github/workflows/langgraph.yml) | Installs the optional LangGraph extra, runs integration tests, the synthetic lending graph and mock LLM tests, and checks SDK/integration Python types. | 3.11, 3.14 |
 | [OpenAI Agents SDK](.github/workflows/openai-agents.yml) | Installs only the OpenAI Agents optional extra and runs its framework-specific suite. | 3.11, 3.14 |
 | [Google ADK](.github/workflows/google-adk.yml) | Installs only the Google ADK optional extra and runs its framework-specific suite. | 3.11, 3.14 |
 | [Claude Agent SDK](.github/workflows/claude-agents.yml) | Installs only the Claude Agents optional extra and runs its framework-specific suite. Live provider and actual CLI tests retain explicit opt-in guards. | 3.11, 3.14 |
@@ -301,9 +301,24 @@ Seven routine GitHub Actions workflows in `.github/workflows/` validate the Rust
 
 Framework suites live under [`agent_frameworks_tests/`](agent_frameworks_tests/), with independent discovery paths and optional dependencies. See [test commands](agent_frameworks_tests/README.md).
 
+Use **`CI`** as the required status check, rather than conditional matrix jobs. It always runs, accepts deliberately unselected suites, and rejects failed, cancelled or skipped selected suites and mismatched source commits. Unknown paths, unavailable comparison history, initial pushes and manual runs conservatively select all suites. Git diffs cover the complete push range or pull-request merge base, including deleted/renamed paths, without GitHub's path-filter file-count truncation.
+
+| Changed boundary | Routine validation selected |
+| --- | --- |
+| Public documentation, assets, notices or release inventory | Artifact/source packaging checks |
+| Rust Core or root Cargo configuration/lock | All suites |
+| Python bridge, native provider contracts or shared SDK/package metadata | SDK, every framework and artifacts |
+| One framework adapter, its tests or example | That framework and artifacts; LangGraph adapter changes also select SDK type checks |
+| SDK tests or shared lending/quickstart examples | SDK, LangGraph type checks and artifacts |
+| LLM example/tests or shared Python test requirements | LangGraph mock tests and artifacts |
+| Release tools or one workflow | Their consuming suite(s) and artifacts |
+| CI routing or an unclassified input | All suites |
+
+The detector's representative tests run before selection on every CI event. Maintain its consumer map when adding imports, build inputs or workflows. Superseded push/PR runs are cancelled within their own workflow/ref group. Manual candidate and publishing concurrency groups remain non-cancelling; a candidate's nested full CI has a distinct caller group and cannot be cancelled by routine pushes.
+
 Routine workflows cover default in-memory builds and the listed optional integration checks. The manually dispatched [candidate workflow](.github/workflows/release-candidate.yml) additionally configures native feature variants, compiler checks, dependency audits and durable/provider regressions on hosted macOS/APFS. The public base candidate uses only GitHub-hosted runners; Linux durable storage qualification remains separate from publishing the SQLite-free base SDK.
 
-The environment must have supported required-reviewer protection configured and verified by the owner; merely referencing a missing environment does not establish protection. The live cargo-deny 0.22.2 advisory/licence/source checks run in that manual candidate workflow, not on an ordinary push. The actual successful run and complete matrix must be checked for each candidate; workflow configuration alone does not establish a passing platform result.
+The environment must have supported required-reviewer protection configured and verified by the owner; merely referencing a missing environment does not establish protection. The live cargo-deny 0.22.2 advisory/licence/source checks run in that manual candidate workflow, not on an ordinary push. Every candidate calls full CI at its own source commit before assembly, regardless of routine path selection. Its 32 required jobs include the original 16 candidate jobs and all 16 unfiltered CI jobs. Publication additionally requires the latest successful push CI for that same commit; filtered routine success never substitutes for full candidate coverage. Workflow configuration alone does not establish a passing platform result.
 
 The durable build and operational contract is documented [separately](docs/durable-authorities.md).
 
@@ -333,4 +348,4 @@ Native x86_64 storage qualification uses a dedicated EC2 EBS-backed ext4 volume.
 
 The manual [publisher workflow](.github/workflows/release.yml) consumes one sealed base candidate from [candidate qualification](.github/workflows/release-candidate.yml). The candidate retains the existing source/memory/native/audit gates and adds final source-bound assembly; native feature wheels remain private. Publication checks exact distribution metadata, source inventories, run/attempt identity, complete jobs, hashes and expiry without rebuilding.
 
-TestPyPI upload and its complete 12-job clean-installation matrix precede production. The `pypi` environment requires recorded explicit approval and branch restrictions, and production rechecks those controls before upload. Only the two publishing jobs receive OIDC write permission; no persistent PyPI API token is used. Pinned PyPA publishing generates publish attestations, distinct from independent compiler/build attestation. No automatic push/tag publisher or release creation is introduced. See [owner setup and exact matrix](docs/publishing.md).
+TestPyPI upload and its complete 12-job clean-installation matrix precede production. The `pypi` environment requires recorded explicit approval and branch restrictions, and production rechecks those controls before upload. Only the two publishing jobs receive OIDC write permission; no persistent PyPI API token is used. Pinned PyPA publishing generates publish attestations, distinct from independent compiler/build attestation. No automatic push/tag publisher or release creation is introduced. See [distribution contracts and release security](docs/distribution.md#review-release-security).

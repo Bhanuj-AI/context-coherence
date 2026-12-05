@@ -2,6 +2,47 @@
 
 [06 — Reference](reference.md) · [Explore documentation](README.md)
 
+## Install reviewed distributions
+
+The distribution name is **`context-coherence`**, the Python import namespace is **`co2`**, and the project brand is **Co2**. The base version is `0.1.0`. Only base wheels and the source distribution belong on the public index. Native feature builds retain distinct private `+native.*` versions; see [native variants and upgrade rules](installation.md#choose-native-features).
+
+Install a reviewed local wheel matching your interpreter and platform:
+
+```sh
+python -m pip install /path/to/the/matching.whl
+python tools/verify_installation.py --variant base --wheel /path/to/the/matching.whl
+```
+
+After that version has actually been published, public-index installation uses:
+
+```sh
+python -m pip install 'context-coherence==0.1.0'
+python -m pip install 'context-coherence[langgraph]==0.1.0'
+python -m pip install 'context-coherence[openai-agents]==0.1.0'
+python -m pip install 'context-coherence[google-adk]==0.1.0'
+python -m pip install 'context-coherence[claude-agents]==0.1.0'
+```
+
+These public-index commands are prospective, not an announcement of publication. Extras install optional Python dependencies; they cannot activate persistence or native providers absent from a base wheel. Build requirements and local installation remain in the [installation guide](installation.md).
+
+## Match supported platforms
+
+Every release bundle must contain all of the following interpreter-specific base wheels and one `context_coherence-0.1.0.tar.gz` source distribution:
+
+| Build/installation runner | Architecture | CPython / ABI pairs | Exact platform tag | Wheel count |
+| --- | --- | --- | --- | --- |
+| `ubuntu-24.04` | x86_64 | `cp311-cp311`, `cp312-cp312`, `cp313-cp313`, `cp314-cp314` | `manylinux_2_34_x86_64` | 4 |
+| `ubuntu-24.04-arm` | ARM64 | Same four pairs | `manylinux_2_34_aarch64` | 4 |
+| `macos-26` | Apple Silicon | Same four pairs | `macosx_11_0_arm64` | 4 |
+
+Example: `context_coherence-0.1.0-cp314-cp314-manylinux_2_34_x86_64.whl`. Only standard GIL-enabled CPython 3.11–3.14 is in this matrix. There are no `abi3`, free-threaded, Windows, macOS Intel, musllinux or universal wheels. Configuring this matrix is not a claim that its unexecuted jobs passed. The [capability matrix](capabilities.md) defines the qualified runtime and storage boundaries.
+
+`manylinux_2_34` promises a compatible glibc 2.34+ ABI on the named architecture, not glibc 2.17 / manylinux2014 or Alpine/musl portability. Retained native Linux artifacts have this tag and auditwheel reports identify GLIBC_2.34 requirements. The candidate must independently pass the same floor: mismatched tags or auditwheel reports block sealing. The publisher does not retag an artifact. A build on a newer host is not permission to claim an older manylinux floor. See [PyPA compatibility tags](https://packaging.python.org/en/latest/specifications/platform-compatibility-tags/#manylinux).
+
+The macOS tag is the binary deployment target, not evidence of tests on every macOS version from 11 onward. Hosted clean installation is tested on the named runner; existing runtime qualification remains limited to documented hosts. Source installs require the pinned Maturin build backend, Rust/Cargo 1.95+ and a native toolchain; unsupported platforms do not become qualified merely because an sdist is available.
+
+## Review source inputs
+
 No package is published by these commands. Build proposed distributions from the reviewed source allowlist, then audit the actual archives. `.gitignore` and Maturin exclusions are additional safeguards; neither replaces inspecting built artifacts.
 
 ```sh
@@ -28,11 +69,11 @@ Install each candidate into a clean environment and execute `tools/verify_instal
 
 Base wheels contain no runtime providers or SQLite feature. For a feature build, select an explicit `--variant` from the [installation contract](installation.md); its private local version identifies the selected native features. Verify `co2.persistence_available()` and `available_provider_implementations()` in each installed wheel; an extra cannot change a wheel's compiled features. Clean base and durable installations are distinct validation cases.
 
-The routine artifact-check workflow builds source/base artifacts without publication. The separate manually dispatched candidate workflow references the `release-candidate-review` environment, builds isolated source/wheel profiles, tests clean installs, runs native durability/provider checks and retains artifacts and dependency reports. The owner must configure required environment reviewers and qualified runners; an environment name alone is not an approval mechanism.
+## Review release security
 
-Hosted action pins require current supported runners. A candidate is publishable only after its actual required jobs succeed. The candidate workflow itself neither publishes packages nor creates tags; the separate manual publisher uses short-lived OIDC only after verification.
+The public base candidate uses GitHub-hosted runners and promotes source-bound artifacts without rebuilding during publication. Checks cover the complete supported base-wheel matrix, clean installations, native/provider regressions, dependency policies, package identities, source revisions, checksums and candidate freshness. Private feature wheels are excluded from public publication. Routine CI uses path selection; every release candidate runs the complete routine suites again for its exact source commit before it can be promoted.
 
-Public package publication requires the [Trusted Publishing owner configuration](publishing.md) and explicit production approval. Supported platform and runtime claims remain limited to the [configuration matrix](capabilities.md).
+Publication is manual. The same validated artifact bytes must pass TestPyPI installation checks before explicitly approved production publication. SHA-pinned actions use short-lived OIDC credentials only in publishing jobs and produce provenance attestations; persistent PyPI API tokens are not required. Required approvals, serialized publication and duplicate rejection remain enforced by the release workflow. No push or tag automatically publishes a package.
 
 ## Audit Locked Components
 
@@ -59,5 +100,3 @@ A source archive refreshed after a tooling-only change has a new source hash. Pr
 Keep the exact source hashes, locks, source archive, wheel sidecars, native link reports, audit database revision, test results and SHA-256 artifact inventory together. Independently repeat builds before asserting byte reproducibility. Review proposed tracked files and available Git objects separately: an archive allowlist cannot sanitize existing repository history. A committed reviewed baseline, repository ownership, platform gates and explicit owner publication approval remain separate release prerequisites.
 
 Advisory behavior is documented in the [official cargo-deny guide](https://embarkstudios.github.io/cargo-deny/checks/advisories/index.html) and [configuration reference](https://embarkstudios.github.io/cargo-deny/checks/advisories/cfg.html). Release validation uses pinned 0.22.2; future tool upgrades require renewed coverage/rejection checks.
-
-For manual OIDC promotion of a complete reviewed base candidate, follow [Trusted Publishing and exact owner configuration](publishing.md). The publisher validates source/run/attempt bindings and TestPyPI installations before any approved production upload; it never rebuilds distributions.

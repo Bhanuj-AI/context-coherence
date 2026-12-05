@@ -1,4 +1,5 @@
 # Reviewed source-distribution inputs. Update deliberately when adding public files.
+.github/workflows/ci.yml
 .github/workflows/claude-agents.yml
 .github/workflows/google-adk.yml
 .github/workflows/langgraph.yml
@@ -215,7 +216,6 @@ docs/performance.md
 docs/planning-and-identities.md
 docs/provider-development.md
 docs/public-api.md
-docs/publishing.md
 docs/python-sdk.md
 docs/quickstart.md
 docs/reference.md
@@ -302,9 +302,11 @@ tests/strategies.rs
 tools/audit_dependencies.py
 tools/build_release.py
 tools/check_release.py
+tools/ci_changes.py
 tools/prepare_source.py
 tools/release_candidate.py
 tools/test_audit_dependencies.py
+tools/test_ci_changes.py
 tools/test_distribution_contract.py
 tools/test_release.py
 tools/test_release_candidate.py

@@ -166,12 +166,12 @@ class GitHubContracts(unittest.TestCase):
         if path=='actions/runs/42':return self.run
         if '/jobs?' in path:return self.jobs
         if '/artifacts?' in path:return self.artifacts
-        if path.startswith('actions/workflows/'):return {'workflow_runs':[{'id':7,'head_sha':COMMIT,'head_branch':'main','status':'completed','conclusion':'success'}]}
+        if path.startswith('actions/workflows/ci.yml/runs?'):return {'workflow_runs':[{'id':7,'head_sha':COMMIT,'head_branch':'main','status':'completed','conclusion':'success'}]}
         if path.endswith('/deployment-branch-policies'):return {'branch_policies':[{'name':'main','type':'branch'}]}
         if path.startswith('environments/'):return {'id':11,'can_admins_bypass':False,'deployment_branch_policy':{'protected_branches':False,'custom_branch_policies':True},'protection_rules':[{'type':'required_reviewers','reviewers':[{'type':'User','reviewer':{'login':'owner'}}]}]}
         raise AssertionError(path)
 
-    def test_successful_run_complete_jobs_routine_ci_and_owner_controls(self) -> None:
+    def test_successful_run_complete_unfiltered_ci_and_owner_controls(self) -> None:
         with patch.object(rc,'github',side_effect=self.response):self.assertEqual(rc.validate_run(42,COMMIT)[1]['id'],17)
 
     def test_foreign_failed_stale_wrong_ref_or_event_run_rejects(self) -> None:
@@ -197,13 +197,35 @@ class GitHubContracts(unittest.TestCase):
         self.artifacts['artifacts']=[]
         with patch.object(rc,'github',side_effect=self.response),self.assertRaisesRegex(ValueError,'missing'):rc.validate_run(42,COMMIT)
 
-    def test_latest_routine_failure_cannot_hide_behind_older_success(self) -> None:
+    def test_latest_push_failure_cannot_hide_behind_older_success(self) -> None:
         def response(path):
-            data=self.response(path)
-            if path.startswith('actions/workflows/'):
-                data['workflow_runs'].append({'id':8,'head_sha':COMMIT,'head_branch':'main','status':'completed','conclusion':'failure'})
+            data = self.response(path)
+            if path.startswith('actions/workflows/ci.yml/runs?'):
+                data['workflow_runs'].append({'id': 8, 'head_sha': COMMIT, 'head_branch': 'main', 'status': 'completed', 'conclusion': 'failure'})
             return data
-        with patch.object(rc,'github',side_effect=response),self.assertRaisesRegex(ValueError,'source CI not successful'):rc.validate_run(42,COMMIT)
+        with patch.object(rc, 'github', side_effect=response), self.assertRaisesRegex(ValueError, 'source CI not successful'):
+            rc.validate_run(42, COMMIT)
+
+    def test_push_ci_from_another_commit_or_branch_cannot_qualify(self) -> None:
+        for changes in [{'head_sha': 'b' * 40}, {'head_branch': 'topic'}]:
+            def response(path):
+                data = self.response(path)
+                if path.startswith('actions/workflows/ci.yml/runs?'):
+                    data['workflow_runs'][0].update(changes)
+                return data
+            with self.subTest(changes=changes), patch.object(rc, 'github', side_effect=response), self.assertRaisesRegex(ValueError, 'source CI missing'):
+                rc.validate_run(42, COMMIT)
+
+    def test_filtered_routine_success_cannot_replace_full_candidate_validation(self) -> None:
+        job = next(j for j in self.jobs['jobs'] if j['name'] == 'full-ci / google_adk / google_adk (3.11)')
+        for result in ['skipped', 'failure', 'cancelled']:
+            job['conclusion'] = result
+            with self.subTest(result=result), patch.object(rc, 'github', side_effect=self.response), self.assertRaisesRegex(ValueError, 'job failed'):
+                rc.validate_run(42, COMMIT)
+        self.jobs['jobs'] = [j for j in self.jobs['jobs'] if not j['name'].startswith('full-ci / ')]
+        self.jobs['total_count'] = len(self.jobs['jobs'])
+        with patch.object(rc, 'github', side_effect=self.response), self.assertRaisesRegex(ValueError, 'incomplete'):
+            rc.validate_run(42, COMMIT)
 
     def test_environment_missing_approval_bypass_or_broad_ref_rejects(self) -> None:
         for mode in ['reviewers','bypass','branches']:
@@ -242,12 +264,15 @@ class WorkflowContracts(unittest.TestCase):
     def test_candidate_reuses_canonical_source_preserves_native_and_audit_gates(self) -> None:
         text=(Path(__file__).resolve().parents[1]/'.github/workflows/release-candidate.yml').read_text()
         self.assertEqual(text.count('python tools/prepare_source.py'),1)
-        self.assertIn('needs: [source, memory, native, audits]',text)
+        self.assertIn('needs: [source, memory, native, audits, full-ci]',text)
         self.assertIn('cargo-deny --version 0.22.2',text)
         self.assertNotIn('self-hosted',text);self.assertIn('python -m auditwheel show',text)
         self.assertIn('label: macos-arm64-apfs',text)
         self.assertEqual(rc.JOBS, {'source', 'audits', 'assemble', 'native-macos-arm64-apfs'} |
-                         {f'memory-{host}-{py}' for host in rc.PLATFORMS for py in rc.PYTHONS})
+                         {f'memory-{host}-{py}' for host in rc.PLATFORMS for py in rc.PYTHONS} |
+                         {'full-ci / ' + name for name in rc.FULL_CI_JOBS})
+        self.assertEqual(len(rc.JOBS), 32)
+        self.assertIn('full: true', text)
 
 class ApprovalContracts(unittest.TestCase):
     def test_branch_restrictions_alone_do_not_establish_release_approval(self) -> None:

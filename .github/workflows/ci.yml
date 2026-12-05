@@ -1,0 +1,86 @@
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: false
+permissions:
+  contents: read
+# The caller workflow separates release qualification from cancellable routine CI.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ !inputs.full && github.workflow == 'CI' && (github.event_name == 'push' || github.event_name == 'pull_request') }}
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      core: ${{ steps.paths.outputs.core }}
+      sdk: ${{ steps.paths.outputs.sdk }}
+      langgraph: ${{ steps.paths.outputs.langgraph }}
+      openai_agents: ${{ steps.paths.outputs.openai_agents }}
+      google_adk: ${{ steps.paths.outputs.google_adk }}
+      claude_agents: ${{ steps.paths.outputs.claude_agents }}
+      artifacts: ${{ steps.paths.outputs.artifacts }}
+      full: ${{ steps.paths.outputs.full }}
+      sha: ${{ steps.paths.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+      - run: python -m unittest tools.test_ci_changes -v
+      - id: paths
+        env:
+          CI_FULL: ${{ inputs.full || false }}
+        run: python tools/ci_changes.py
+  core:
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
+    uses: ./.github/workflows/rust-core.yml
+  sdk:
+    needs: changes
+    if: needs.changes.outputs.sdk == 'true'
+    uses: ./.github/workflows/python-sdk.yml
+  langgraph:
+    needs: changes
+    if: needs.changes.outputs.langgraph == 'true'
+    uses: ./.github/workflows/langgraph.yml
+  openai_agents:
+    needs: changes
+    if: needs.changes.outputs.openai_agents == 'true'
+    uses: ./.github/workflows/openai-agents.yml
+  google_adk:
+    needs: changes
+    if: needs.changes.outputs.google_adk == 'true'
+    uses: ./.github/workflows/google-adk.yml
+  claude_agents:
+    needs: changes
+    if: needs.changes.outputs.claude_agents == 'true'
+    uses: ./.github/workflows/claude-agents.yml
+  artifacts:
+    needs: changes
+    if: needs.changes.outputs.artifacts == 'true'
+    uses: ./.github/workflows/release-artifacts.yml
+  check:
+    name: CI
+    if: always()
+    needs: [changes, core, sdk, langgraph, openai_agents, google_adk, claude_agents, artifacts]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+      - name: Require every selected suite for this exact source commit
+        env:
+          CI_NEEDS: ${{ toJSON(needs) }}
+        run: python tools/ci_changes.py --check-needs

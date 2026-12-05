@@ -23,7 +23,7 @@ jobs:
         with:
           toolchain: '1.95.0'
       - run: python -m pip install --require-hashes -r requirements/build.txt
-      - run: python -m unittest tools.test_release tools.test_distribution_contract tools.test_audit_dependencies tools.test_release_candidate -v
+      - run: python -m unittest tools.test_release tools.test_distribution_contract tools.test_audit_dependencies tools.test_release_candidate tools.test_ci_changes -v
       - run: python tools/prepare_source.py --out "$RUNNER_TEMP/source-candidate"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -31,6 +31,11 @@ jobs:
           path: |
             ${{ runner.temp }}/source-candidate/*.tar.gz
             ${{ runner.temp }}/source-candidate/*.json
+  full-ci:
+    needs: source
+    uses: ./.github/workflows/ci.yml
+    with:
+      full: true
   memory:
     name: memory-${{ matrix.os }}-${{ matrix.python }}
     needs: source
@@ -171,7 +176,7 @@ jobs:
           name: dependency-audits
           path: ${{ runner.temp }}/audits/*
   assemble:
-    needs: [source, memory, native, audits]
+    needs: [source, memory, native, audits, full-ci]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

@@ -1,7 +1,7 @@
 name: LangGraph integration
 permissions:
   contents: read
-on: [push, pull_request, workflow_dispatch]
+on: [workflow_call, workflow_dispatch]
 jobs:
   integration:
     runs-on: ubuntu-latest
@@ -25,4 +25,6 @@ jobs:
           maturin develop --locked --extras langgraph
           python -m unittest discover -s agent_frameworks_tests/langgraph_tests -v
           python examples/langgraph_lending.py
+          python -m pip install --require-hashes -r requirements/test.txt
+          python -m pytest llm_tests -q
           python -m mypy --strict python/co2/__init__.py python/co2/_api.py python/co2/_models.py python/co2/runtime.py python/co2/integrations/langgraph.py python_tests examples/lending.py examples/langgraph_lending.py agent_frameworks_tests/langgraph_tests

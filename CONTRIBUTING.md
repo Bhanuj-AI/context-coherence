@@ -16,7 +16,7 @@ Do not serialize dependency-engine internals or restore provider trust from stor
 cargo test --locked
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
-python -m unittest tools.test_release -v
+python -m unittest tools.test_ci_changes tools.test_release -v
 python tools/check_release.py
 ```
 
@@ -30,6 +30,12 @@ cargo clippy --locked --all-targets --features persistence-sqlite,provider-admis
 ```
 
 Keep the small-stack deep-chain and exponential explanation-budget tests. Use synthetic inputs; routine validation must not require model credentials. Optional live-provider tests require explicit opt-in and bounded usage.
+
+## Understand CI Selection
+
+[CI](.github/workflows/ci.yml) selects suites from changed paths and their shared/transitive inputs. Documentation-only changes run source/artifact checks; shared Rust/SDK changes fan out to their consumers. Unknown files or unavailable diff history run every routine suite. Update `tools/ci_changes.py` and its representative tests when adding a consumer or workflow.
+
+Require the final **`CI`** status check, which reports even when unrelated suites are skipped. Avoid requiring conditional matrix jobs. Individual suites remain manually runnable; manual CI and release candidates run all suites without filtering. Release qualification remains bound to its exact source commit, complete full-CI/native/platform/audit matrix and explicit approvals. Routine cancellation cannot cancel release or publication runs.
 
 ## Review Dependencies and Artifacts
 

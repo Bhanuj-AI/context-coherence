@@ -6,15 +6,37 @@ import io
 import unittest
 import zipfile
 
-from tools.check_release import CANARY, audit, check_path
+from tools.check_release import CANARY, audit, check_path, check_bytes
 
 
 class ReleaseChecks(unittest.TestCase):
     def test_private_paths(self) -> None:
-        for path in ["pkg/docs/research/x.md", "pkg/.env.production", "pkg/console.sh",
+        for path in ["pkg/docs/research/x.md", "pkg/docs/infra/publishing.md", "pkg/.env.production", "pkg/console.sh",
                      "../escape", "/absolute", "pkg/design.pdf", "pkg/a.pem"]:
             with self.assertRaises(ValueError):
                 check_path(path)
+
+    def test_internal_documentation_link_rejects(self) -> None:
+        for target in [b"docs/infra/publishing.md", b"infra/publishing.md", b"../infra/publishing.md"]:
+            with self.subTest(target=target), self.assertRaisesRegex(ValueError, "internal evidence reference"):
+                check_bytes("docs/distribution.md", b"[Owner runbook](" + target + b")")
+
+    def test_internal_runbook_rejects_even_if_explicitly_allowlisted(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            member = "context_coherence-0.1.0/docs/infra/publishing.md"
+            payload = b"internal owner instructions"
+            for name in ["source.tar.gz", "example.whl"]:
+                path = Path(directory) / name
+                if path.suffix == ".whl":
+                    with zipfile.ZipFile(path, "w") as archive:
+                        archive.writestr(member, payload)
+                else:
+                    with tarfile.open(path, "w:gz") as archive:
+                        entry = tarfile.TarInfo(member)
+                        entry.size = len(payload)
+                        archive.addfile(entry, io.BytesIO(payload))
+                with self.subTest(name=name), self.assertRaisesRegex(ValueError, "forbidden distribution path"):
+                    audit(path, ["docs/infra/publishing.md"])
 
     def test_unreviewed_source(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

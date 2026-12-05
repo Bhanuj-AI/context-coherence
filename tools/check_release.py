@@ -26,10 +26,10 @@ VARIANTS = {
     "persistence-reference": ("persistence", "reference-providers"),
 }
 
-PRIVATE_PARTS = {"adr", "research", "results", "feasibility", "spikes", "release-private",
+PRIVATE_PARTS = {"adr", "research", "results", "infra", "feasibility", "spikes", "release-private",
                  "target", ".venv", "__pycache__", ".git", ".pytest_cache", ".mypy_cache"}
 CANARY = b"CO2_RELEASE_" + b"EXCLUSION_CANARY_DO_NOT_PACKAGE"
-DOC_RE = re.compile(rb"(?:phase[ -]?[0-9]|/Users/|docs/(?:adr|research|results)/|examples/results/)", re.I)
+DOC_RE = re.compile(rb"(?:phase[ -]?[0-9]|/Users/|docs/(?:adr|research|results)/|(?:docs/)?infra/|examples/results/)", re.I)
 
 
 def check_path(name: str) -> None:

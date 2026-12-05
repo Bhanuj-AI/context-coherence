@@ -1,7 +1,7 @@
 name: Google ADK integration
 permissions:
   contents: read
-on: [push, pull_request, workflow_dispatch]
+on: [workflow_call, workflow_dispatch]
 jobs:
   google_adk:
     runs-on: ubuntu-latest
