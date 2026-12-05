@@ -95,12 +95,12 @@ def main() -> None:
         if features:
             command += ["--features", ",".join(features)]
         subprocess.run(command + forwarded, cwd=source, env=env, check=True)
-    wheels = list(output.glob("co2_context_sdk-" + version + "-*.whl"))
+    wheels = list(output.glob("context_coherence-" + version + "-*.whl"))
     if len(wheels) != 1:
         raise RuntimeError("use a separate output directory for each interpreter/variant build")
     wheel = wheels[0]
     provenance = {
-        "schema": 1, "distribution": "co2-context-sdk", "version": version,
+        "schema": 1, "distribution": "context-coherence", "version": version,
         "variant": args.variant, "features": list(VARIANTS[args.variant]),
         "source_sha256": hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest(),
         "source_files": [{"path": name, "sha256": digest} for name, digest in hashes.items()], "artifact": wheel.name,

@@ -44,7 +44,7 @@ The verifier rejects an editable source import. Base mode needs neither SQLite, 
 
 ## Choose Native Features
 
-All variants own the **same** `co2` module through one distribution, **`co2-context-sdk`**. Install one variant per environment. Feature wheels use distinct private local versions; only base wheels are intended for a future public package index.
+All variants own the **same** `co2` module through one distribution, **`context-coherence`**. Install one variant per environment. Feature wheels use distinct private local versions; only base wheels are intended for a future public package index.
 
 | Builder variant | Native features | Candidate version | Additional runtime |
 | --- | --- | --- | --- |
@@ -72,7 +72,7 @@ The builder rejects raw feature overrides that could produce indistinguishable w
 
 PEP 440 local versions distinguish private source rebuilds. They are not separate overlapping distributions and must not be uploaded as upstream public-index releases. See the [packaging specification](https://packaging.python.org/en/latest/specifications/version-specifiers/#local-version-identifiers).
 
-Pin the complete local version, such as `co2-context-sdk==0.1.0+native.persistence`, and retain its exact wheel/hash. An unqualified upgrade can select a future base build; it does not preserve custom native features. Keep variant artifacts separate, install an explicit matching file, and run the verifier with the intended variant after every upgrade. Do not put competing feature builds in a shared index and rely on their lexical ordering.
+Pin the complete local version, such as `context-coherence==0.1.0+native.persistence`, and retain its exact wheel/hash. An unqualified upgrade can select a future base build; it does not preserve custom native features. Keep variant artifacts separate, install an explicit matching file, and run the verifier with the intended variant after every upgrade. Do not put competing feature builds in a shared index and rely on their lexical ordering.
 
 Stop application processes and close authorities before replacing a native extension. Rebuild the same variant for the new source version, install into a clean environment, restart and reconcile durable sources/providers. Never hot-reload different native implementations into one process. Existing stored schema/record/identity codecs and provider SPI remain unchanged; recovery still fences unfinished attempts and does not restore live provider trust or framework sessions.
 

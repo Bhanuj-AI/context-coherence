@@ -15,9 +15,9 @@ from tools.check_release import audit, check_path
 
 
 def candidate(directory: Path, *, version: str = "0.1.0", variant: str = "base") -> Path:
-    prefix = "co2_context_sdk-" + version + ".dist-info/"
+    prefix = "context_coherence-" + version + ".dist-info/"
     contents = {
-        prefix + "METADATA": ("Metadata-Version: 2.4\nName: co2-context-sdk\nVersion: " + version + "\n").encode(),
+        prefix + "METADATA": ("Metadata-Version: 2.4\nName: context-coherence\nVersion: " + version + "\n").encode(),
         prefix + "WHEEL": b"Wheel-Version: 1.0\nRoot-Is-Purelib: false\nTag: cp314-cp314-manylinux_2_34_aarch64\n",
         "co2/_native.cpython-314-aarch64-linux-gnu.so": b"synthetic archive payload, not executed",
     }
@@ -27,10 +27,10 @@ def candidate(directory: Path, *, version: str = "0.1.0", variant: str = "base")
         writer.writerow([name, "sha256=" + base64.urlsafe_b64encode(hashlib.sha256(data).digest()).decode().rstrip("="), len(data)])
     writer.writerow([prefix + "RECORD", "", ""])
     contents[prefix + "RECORD"] = record.getvalue().encode()
-    path = directory / ("co2_context_sdk-" + version + "-cp314-cp314-manylinux_2_34_aarch64.whl")
+    path = directory / ("context_coherence-" + version + "-cp314-cp314-manylinux_2_34_aarch64.whl")
     with zipfile.ZipFile(path, "w") as archive:
         for name, data in contents.items(): archive.writestr(name, data)
-    path.with_suffix(".build.json").write_text(json.dumps({"schema": 1, "artifact": path.name, "artifact_sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "variant": variant, "version": version, "features": [] if variant == "base" else ["persistence"]}))
+    path.with_suffix(".build.json").write_text(json.dumps({"schema": 1, "distribution": "context-coherence", "artifact": path.name, "artifact_sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "variant": variant, "version": version, "features": [] if variant == "base" else ["persistence"]}))
     return path
 
 
@@ -48,6 +48,33 @@ class DistributionContracts(unittest.TestCase):
             data = json.loads(path.with_suffix(".build.json").read_text());data["artifact_sha256"] = "0" * 64
             path.with_suffix(".build.json").write_text(json.dumps(data))
             with self.assertRaisesRegex(ValueError, "provenance binding"):
+                audit(path, [])
+
+    def test_other_distribution_filename_rejects(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = candidate(Path(directory))
+            renamed = path.with_name(path.name.replace("context_coherence-", "another_distribution-", 1))
+            path.rename(renamed)
+            with self.assertRaisesRegex(ValueError, "distribution archive identity"):
+                audit(renamed, [])
+
+    def test_other_distribution_metadata_directory_rejects(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = candidate(Path(directory))
+            with zipfile.ZipFile(path) as archive:
+                contents = {n.replace("context_coherence-", "another_distribution-", 1): archive.read(n) for n in archive.namelist()}
+            with zipfile.ZipFile(path, "w") as archive:
+                for name, data in contents.items(): archive.writestr(name, data)
+            with self.assertRaisesRegex(ValueError, "distribution archive identity"):
+                audit(path, [])
+
+    def test_other_distribution_provenance_rejects(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = candidate(Path(directory))
+            sidecar = path.with_suffix(".build.json")
+            data = json.loads(sidecar.read_text()); data["distribution"] = "another-distribution"
+            sidecar.write_text(json.dumps(data))
+            with self.assertRaisesRegex(ValueError, "distribution provenance"):
                 audit(path, [])
 
     def test_record_detects_payload_substitution(self) -> None:

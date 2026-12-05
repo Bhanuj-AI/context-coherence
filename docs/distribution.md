@@ -30,9 +30,9 @@ Base wheels contain no runtime providers or SQLite feature. For a feature build,
 
 The routine artifact-check workflow builds source/base artifacts without publication. The separate manually dispatched candidate workflow references the `release-candidate-review` environment, builds isolated source/wheel profiles, tests clean installs, runs native durability/provider checks and retains artifacts and dependency reports. The owner must configure required environment reviewers and qualified runners; an environment name alone is not an approval mechanism.
 
-Hosted action pins require current supported runners. Candidate jobs are configured, not remotely validated in the local qualification. No job publishes packages, requests publishing tokens or creates tags.
+Hosted action pins require current supported runners. A candidate is publishable only after its actual required jobs succeed. The candidate workflow itself neither publishes packages nor creates tags; the separate manual publisher uses short-lived OIDC only after verification.
 
-Public package publication requires a separately approved publishing design. Supported platform and runtime claims remain limited to the [configuration matrix](capabilities.md).
+Public package publication requires the [Trusted Publishing owner configuration](publishing.md) and explicit production approval. Supported platform and runtime claims remain limited to the [configuration matrix](capabilities.md).
 
 ## Audit Locked Components
 
@@ -59,3 +59,5 @@ A source archive refreshed after a tooling-only change has a new source hash. Pr
 Keep the exact source hashes, locks, source archive, wheel sidecars, native link reports, audit database revision, test results and SHA-256 artifact inventory together. Independently repeat builds before asserting byte reproducibility. Review proposed tracked files and available Git objects separately: an archive allowlist cannot sanitize existing repository history. A committed reviewed baseline, repository ownership, platform gates and explicit owner publication approval remain separate release prerequisites.
 
 Advisory behavior is documented in the [official cargo-deny guide](https://embarkstudios.github.io/cargo-deny/checks/advisories/index.html) and [configuration reference](https://embarkstudios.github.io/cargo-deny/checks/advisories/cfg.html). Release validation uses pinned 0.22.2; future tool upgrades require renewed coverage/rejection checks.
+
+For manual OIDC promotion of a complete reviewed base candidate, follow [Trusted Publishing and exact owner configuration](publishing.md). The publisher validates source/run/attempt bindings and TestPyPI installations before any approved production upload; it never rebuilds distributions.

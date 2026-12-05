@@ -301,9 +301,9 @@ Seven routine GitHub Actions workflows in `.github/workflows/` validate the Rust
 
 Framework suites live under [`agent_frameworks_tests/`](agent_frameworks_tests/), with independent discovery paths and optional dependencies. See [test commands](agent_frameworks_tests/README.md).
 
-Routine workflows cover default in-memory builds and the listed optional integration checks. The manually dispatched [candidate workflow](.github/workflows/release-candidate.yml) additionally configures native feature variants, compiler checks, dependency audits and durable/provider regressions on qualified runners. Its Linux durable job requires an owner-managed native ARM64/ext4 runner.
+Routine workflows cover default in-memory builds and the listed optional integration checks. The manually dispatched [candidate workflow](.github/workflows/release-candidate.yml) additionally configures native feature variants, compiler checks, dependency audits and durable/provider regressions on hosted macOS/APFS. The public base candidate uses only GitHub-hosted runners; Linux durable storage qualification remains separate from publishing the SQLite-free base SDK.
 
-The environment must have supported required-reviewer protection configured and verified by the owner; merely referencing a missing environment does not establish protection. The live cargo-deny 0.22.2 advisory/licence/source checks run in that manual candidate workflow, not on an ordinary push. Prepared workflows have not been run remotely; configuration does not establish a passing platform result.
+The environment must have supported required-reviewer protection configured and verified by the owner; merely referencing a missing environment does not establish protection. The live cargo-deny 0.22.2 advisory/licence/source checks run in that manual candidate workflow, not on an ordinary push. The actual successful run and complete matrix must be checked for each candidate; workflow configuration alone does not establish a passing platform result.
 
 The durable build and operational contract is documented [separately](docs/durable-authorities.md).
 
@@ -328,3 +328,9 @@ The private Salsa adapter verifies current query prerequisites in iterative post
 - [Changelog](CHANGELOG.md)
 
 Native x86_64 storage qualification uses a dedicated EC2 EBS-backed ext4 volume. It validates the existing single-owner/process-crash recovery contract and does not establish local physical-media or power-loss guarantees. Co2 does not create mounts, provision EC2 resources or own the validation environment. Manual SSH qualification does not imply that GitHub candidate CI or protected-environment configuration has run.
+
+## Promote Reviewed Artifacts
+
+The manual [publisher workflow](.github/workflows/release.yml) consumes one sealed base candidate from [candidate qualification](.github/workflows/release-candidate.yml). The candidate retains the existing source/memory/native/audit gates and adds final source-bound assembly; native feature wheels remain private. Publication checks exact distribution metadata, source inventories, run/attempt identity, complete jobs, hashes and expiry without rebuilding.
+
+TestPyPI upload and its complete 12-job clean-installation matrix precede production. The `pypi` environment requires recorded explicit approval and branch restrictions, and production rechecks those controls before upload. Only the two publishing jobs receive OIDC write permission; no persistent PyPI API token is used. Pinned PyPA publishing generates publish attestations, distinct from independent compiler/build attestation. No automatic push/tag publisher or release creation is introduced. See [owner setup and exact matrix](docs/publishing.md).

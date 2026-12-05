@@ -17,6 +17,7 @@ Use these contracts after the [concepts](concepts.md) and [tutorials](examples.m
 | Retention defaults, capacities and collection | [Lifecycle reference](lifecycle-management.md) |
 | Durable ownership, recovery and storage compatibility | [Durable authorities](durable-authorities.md) |
 | Platform/interpreter matrix | [Supported configurations](capabilities.md) |
+| Trusted Publishing, release matrix and owner configuration | [Publish reviewed distributions](publishing.md) |
 | Native variants, extras and upgrades | [Installation](installation.md); [distribution contracts](distribution.md) |
 | Performance costs, measured conditions and headroom | [Performance characteristics](performance.md) |
 | Known limitations and unsupported guarantees | [Operational limits](known-limitations.md) |

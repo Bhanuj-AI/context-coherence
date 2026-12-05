@@ -1,0 +1,195 @@
+name: Publish reviewed distributions
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_run_id:
+        description: Successful release-candidate.yml run ID
+        type: string
+        required: true
+      source_commit:
+        description: Full source SHA (must equal this main-branch workflow commit)
+        type: string
+        required: true
+      version:
+        description: Exact public version
+        type: string
+        default: '0.1.0'
+        required: true
+      candidate_sha256:
+        description: candidate.json SHA256 from the candidate assembly summary
+        type: string
+        required: true
+      publish_to_pypi:
+        description: Request production promotion after TestPyPI validation and environment approval
+        type: boolean
+        default: false
+        required: true
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+concurrency:
+  group: co2-publication
+  cancel-in-progress: false
+env:
+  CANDIDATE_RUN: ${{ inputs.candidate_run_id }}
+  SOURCE_COMMIT: ${{ inputs.source_commit }}
+  RELEASE_VERSION: ${{ inputs.version }}
+  CANDIDATE_SHA256: ${{ inputs.candidate_sha256 }}
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+      - name: Reject unqualified runs and missing owner controls
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/release_candidate.py inspect-run --run-id "$CANDIDATE_RUN" --commit "$SOURCE_COMMIT" --version "$RELEASE_VERSION"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ steps.candidate.outputs.artifact-id }}
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.candidate_run_id }}
+          path: ${{ runner.temp }}/candidate
+          digest-mismatch: error
+      - name: Verify exact reviewed package bytes and source bindings
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python tools/release_candidate.py verify --bundle "$RUNNER_TEMP/candidate" --digest "$CANDIDATE_SHA256" --run-id "$CANDIDATE_RUN" --commit "$SOURCE_COMMIT" --version "$RELEASE_VERSION" --online
+          python tools/release_candidate.py index --bundle "$RUNNER_TEMP/candidate" --digest "$CANDIDATE_SHA256" --run-id "$CANDIDATE_RUN" --commit "$SOURCE_COMMIT" --version "$RELEASE_VERSION" --index pypi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: verified-candidate
+          path: ${{ runner.temp }}/candidate/
+          if-no-files-found: error
+          retention-days: 7
+  testpypi:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/context-coherence
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verified-candidate
+          path: ${{ runner.temp }}/candidate
+          digest-mismatch: error
+      - name: Recheck candidate freshness and TestPyPI identity
+        id: index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python tools/release_candidate.py verify --bundle "$RUNNER_TEMP/candidate" --digest "$CANDIDATE_SHA256" --run-id "$CANDIDATE_RUN" --commit "$SOURCE_COMMIT" --version "$RELEASE_VERSION" --online
+          python tools/release_candidate.py index --bundle "$RUNNER_TEMP/candidate" --digest "$CANDIDATE_SHA256" --run-id "$CANDIDATE_RUN" --commit "$SOURCE_COMMIT" --version "$RELEASE_VERSION" --index testpypi
+      - name: Publish exact bytes to TestPyPI with OIDC and attestations
+        if: steps.index.outputs.state == 'absent'
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          packages-dir: ${{ runner.temp }}/candidate/dist/
+          attestations: true
+          verify-metadata: true
+          skip-existing: false
+          verbose: false
+  validate-testpypi:
+    needs: testpypi
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-26]
+        python: ['3.11', '3.12', '3.13', '3.14']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verified-candidate
+          path: ${{ runner.temp }}/candidate
+          digest-mismatch: error
+      - name: Verify index hashes and install its exact compatible wheel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python tools/release_candidate.py verify --bundle "$RUNNER_TEMP/candidate" --digest "$CANDIDATE_SHA256" --run-id "$CANDIDATE_RUN" --commit "$SOURCE_COMMIT" --version "$RELEASE_VERSION" --online
+          python tools/release_candidate.py index --bundle "$RUNNER_TEMP/candidate" --digest "$CANDIDATE_SHA256" --run-id "$CANDIDATE_RUN" --commit "$SOURCE_COMMIT" --version "$RELEASE_VERSION" --index testpypi --present
+          python -m venv "$RUNNER_TEMP/installed"
+          "$RUNNER_TEMP/installed/bin/python" -m pip download --no-deps --only-binary=:all: --index-url https://test.pypi.org/simple/ --dest "$RUNNER_TEMP/downloaded" "context-coherence==$RELEASE_VERSION"
+          wheel=$(find "$RUNNER_TEMP/downloaded" -name '*.whl')
+          test "$(find "$RUNNER_TEMP/downloaded" -name '*.whl' | wc -l | tr -d ' ')" = 1
+          cmp "$wheel" "$RUNNER_TEMP/candidate/dist/$(basename "$wheel")"
+          "$RUNNER_TEMP/installed/bin/python" -m pip install --no-deps "$wheel"
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/installed/bin/python" "$GITHUB_WORKSPACE/tools/verify_installation.py" --variant base --wheel "$wheel"
+          "$RUNNER_TEMP/installed/bin/python" "$GITHUB_WORKSPACE/examples/quickstart.py"
+  pypi:
+    needs: [verify, testpypi, validate-testpypi]
+    if: inputs.publish_to_pypi
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/p/context-coherence
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verified-candidate
+          path: ${{ runner.temp }}/candidate
+          digest-mismatch: error
+      - name: Recheck approval controls, source, expiry, indexes and bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python tools/release_candidate.py verify --bundle "$RUNNER_TEMP/candidate" --digest "$CANDIDATE_SHA256" --run-id "$CANDIDATE_RUN" --commit "$SOURCE_COMMIT" --version "$RELEASE_VERSION" --online
+          python tools/release_candidate.py index --bundle "$RUNNER_TEMP/candidate" --digest "$CANDIDATE_SHA256" --run-id "$CANDIDATE_RUN" --commit "$SOURCE_COMMIT" --version "$RELEASE_VERSION" --index testpypi --present
+          python tools/release_candidate.py index --bundle "$RUNNER_TEMP/candidate" --digest "$CANDIDATE_SHA256" --run-id "$CANDIDATE_RUN" --commit "$SOURCE_COMMIT" --version "$RELEASE_VERSION" --index pypi
+      - name: Publish exact validated bytes with OIDC and attestations
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: ${{ runner.temp }}/candidate/dist/
+          attestations: true
+          verify-metadata: true
+          skip-existing: false
+          verbose: false

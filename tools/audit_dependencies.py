@@ -164,10 +164,10 @@ def write_native_sbom(root: Path, out: Path) -> None:
     for item in dependencies:
         if item["ref"] == ids[sqlite["id"]]: item["dependsOn"].append(sqlite_ref)
     sdk_version = tomllib.loads((root / "pyproject.toml").read_text())["project"]["version"]
-    root_ref = "pkg:pypi/co2-context-sdk@" + sdk_version
+    root_ref = "pkg:pypi/context-coherence@" + sdk_version
     native_root = next(p for p in metadata["packages"] if p["name"] == "co2-python")
     dependencies += [{"ref": root_ref, "dependsOn": [ids[native_root["id"]], runtime_ref]}, {"ref": sqlite_ref, "dependsOn": []}, {"ref": runtime_ref, "dependsOn": []}]
-    bom = {"$schema": "https://cyclonedx.org/schema/bom-1.6.schema.json", "bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1, "metadata": {"component": {"type": "library", "bom-ref": root_ref, "name": "co2-context-sdk", "version": sdk_version}, "properties": [{"name": "co2:inventory-scope", "value": "All native features, build-time and target-specific source dependencies; not all are linked in every wheel."}]}, "components": sorted(components, key=lambda c: c["bom-ref"]), "dependencies": dependencies}
+    bom = {"$schema": "https://cyclonedx.org/schema/bom-1.6.schema.json", "bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1, "metadata": {"component": {"type": "library", "bom-ref": root_ref, "name": "context-coherence", "version": sdk_version}, "properties": [{"name": "co2:inventory-scope", "value": "All native features, build-time and target-specific source dependencies; not all are linked in every wheel."}]}, "components": sorted(components, key=lambda c: c["bom-ref"]), "dependencies": dependencies}
     (out / "native.cdx.json").write_text(json.dumps(bom, indent=2) + "\n")
 
 

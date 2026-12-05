@@ -100,9 +100,11 @@ def wheel_contract(path: Path, records: list[tuple[str, bytes]]) -> None:
         raise ValueError("wheel must have one distribution metadata directory")
     directory = metadata[0].removesuffix("METADATA")
     message = Parser().parsestr(data[metadata[0]].decode())
-    if message["Name"] != "co2-context-sdk":
+    if message["Name"] != "context-coherence":
         raise ValueError("unexpected distribution owns the co2 module")
     version = message["Version"]
+    if not path.name.startswith("context_coherence-") or directory != f"context_coherence-{version}.dist-info/":
+        raise ValueError("unexpected distribution archive identity")
     if path.name.split("-")[1] != version:
         raise ValueError("wheel filename and metadata versions disagree")
     wheel = Parser().parsestr(data[directory + "WHEEL"].decode())
@@ -128,6 +130,8 @@ def wheel_contract(path: Path, records: list[tuple[str, bytes]]) -> None:
     provenance = json.loads(sidecar.read_text())
     if provenance.get("schema") != 1 or provenance.get("artifact_sha256") != hashlib.sha256(path.read_bytes()).hexdigest():
         raise ValueError("invalid build provenance binding")
+    if provenance.get("distribution") != "context-coherence":
+        raise ValueError("unexpected distribution provenance")
     variant = provenance.get("variant")
     if variant not in VARIANTS or provenance.get("features") != list(VARIANTS[variant]):
         raise ValueError("unknown native feature variant")

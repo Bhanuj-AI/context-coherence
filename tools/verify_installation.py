@@ -19,7 +19,7 @@ def main() -> None:
     from co2.runtime import available_provider_implementations
     root = Path(__file__).resolve().parents[1]
     assert not Path(co2.__file__).resolve().is_relative_to(root), "install a wheel into a clean environment, outside the source tree"
-    version = importlib.metadata.version("co2-context-sdk")
+    version = importlib.metadata.version("context-coherence")
     if args.variant == "base":
         assert "+" not in version
     else:

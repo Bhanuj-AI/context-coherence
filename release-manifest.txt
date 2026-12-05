@@ -6,6 +6,7 @@
 .github/workflows/python-sdk.yml
 .github/workflows/release-artifacts.yml
 .github/workflows/release-candidate.yml
+.github/workflows/release.yml
 .github/workflows/rust-core.yml
 .gitignore
 ARCHITECTURE.md
@@ -214,6 +215,7 @@ docs/performance.md
 docs/planning-and-identities.md
 docs/provider-development.md
 docs/public-api.md
+docs/publishing.md
 docs/python-sdk.md
 docs/quickstart.md
 docs/reference.md
@@ -301,8 +303,11 @@ tools/audit_dependencies.py
 tools/build_release.py
 tools/check_release.py
 tools/prepare_source.py
+tools/release_candidate.py
 tools/test_audit_dependencies.py
 tools/test_distribution_contract.py
 tools/test_release.py
+tools/test_release_candidate.py
 tools/verify_installation.py
+uv.lock
 wasmtime_tests/test_admission.py
