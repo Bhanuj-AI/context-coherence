@@ -2,6 +2,8 @@
 
 [Explore documentation](README.md) · Previous: [01 — Discover](discover.md) · Next: [03 — Understand](concepts.md)
 
+<img src="../assets/mascot.png" alt="Python snake and Rust crab mascot for Co2" width="100">
+
 Choose the base SDK to learn selective recomputation. Add a framework when integrating an existing agent application; add native providers or persistence only for their specific execution or recovery requirements. No separate database service is needed.
 
 The base Python distribution is **`context-coherence`** and its import namespace is **`co2`**. Install a wheel matching standard GIL-enabled CPython 3.11–3.14, operating system and architecture; consult the [configuration matrix](capabilities.md).

@@ -182,9 +182,12 @@ agent_frameworks_tests/openai_agents/__init__.py
 agent_frameworks_tests/openai_agents/test_agents_lifecycle.py
 agent_frameworks_tests/openai_agents/test_openai_agents.py
 assets/banking-example.png
+assets/mascot.png
 assets/provider-host-execution.png
 assets/provider-host.png
 assets/repo-structure.png
+assets/wordmark-dark.png
+assets/wordmark-light.png
 bindings/python/Cargo.lock
 bindings/python/Cargo.toml
 bindings/python/src/lib.rs

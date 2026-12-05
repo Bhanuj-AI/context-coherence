@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/wordmark-light.png">
+  <img src="../assets/wordmark-dark.png" alt="Co2 — Context Coherence" width="150">
+</picture>
+
 # Explore Co2
 
 Use these six categories in order when learning Co2, or go directly to the task you need. All lending examples are synthetic. The application owns execution, routing, source truth and external effects.
