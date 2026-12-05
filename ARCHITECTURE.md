@@ -26,7 +26,7 @@ A successful batch advances the computation generation, so another concurrently 
 
 The host must provide the **entire accessible context**, including resources, prior artifacts, prompts/configuration and any other information capable of influencing work, represented as versioned resources or artifacts. Co2 cannot discover omissions or prove that source values match their reported versions. Output declarations refer only to identities in that captured snapshot; empty identifiers, duplicate references, unknown and inaccessible references are rejected. The captured snapshot supplies the version, not an LLM-provided version.
 
-| Strategy | Effective dependencies and recorded assurance | Completeness boundary |
+| Strategy | Effective Dependencies & Recorded Assurance | Completeness Boundary |
 | --- | --- | --- |
 | `InvocationLevel` (default) | Every captured input; `InvocationLevel`. | Conservative only if the host included all accessible context. |
 | `ExplicitStructured`, developer declaration | The output's declared subset; `DeveloperDeclared`. | A declaration is an assertion by **trusted host/developer code** that the set is complete for that output. Co2 checks references and recorded accesses, but cannot prove this assertion. The host must never label model-provided declarations as developer declarations. |
@@ -287,7 +287,7 @@ Logical collection retains full reference closure and all replay/generation/revo
 
 ## Continuous Integration
 
-The [CI entry workflow](.github/workflows/ci.yml) runs on every push and pull request. A standard-library [path detector](tools/ci_changes.py) selects the affected suites and their shared/transitive consumers, then calls seven existing [reusable workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows). Manual runs and release qualification run every suite. A full routine run has 14 validation jobs plus detection and the final `CI` gate; a documentation-only change runs packaging checks plus those two lightweight jobs. No workflow-level path filter can leave the required gate pending.
+The [CI entry workflow](.github/workflows/ci.yml) runs on pushes to `main` and on pull requests. A standard-library [path detector](tools/ci_changes.py) selects the affected suites and their shared/transitive consumers, then calls seven existing [reusable workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows). Manual runs and release qualification run every suite. A full routine run has 14 validation jobs plus detection and the final `CI` gate; a documentation-only change runs packaging checks plus those two lightweight jobs. No workflow-level path filter can leave the required gate pending.
 
 | Workflow | Purpose and checks | Python matrix |
 | --- | --- | --- |
@@ -301,18 +301,23 @@ The [CI entry workflow](.github/workflows/ci.yml) runs on every push and pull re
 
 Framework suites live under [`agent_frameworks_tests/`](agent_frameworks_tests/), with independent discovery paths and optional dependencies. See [test commands](agent_frameworks_tests/README.md).
 
-Use **`CI`** as the required status check, rather than conditional matrix jobs. It always runs, accepts deliberately unselected suites, and rejects failed, cancelled or skipped selected suites and mismatched source commits. Unknown paths, unavailable comparison history, initial pushes and manual runs conservatively select all suites. Git diffs cover the complete push range or pull-request merge base, including deleted/renamed paths, without GitHub's path-filter file-count truncation.
+Routine CI runs for pull requests and pushes to `main`. Feature-branch pushes use their pull-request run, avoiding duplicate push/PR validation. The merged `main` commit still receives its own exact-commit validation, which publishing requires. Branches without a pull request can use manual CI.
+
+Use **`CI`** as the required status check, rather than conditional matrix jobs. It always runs for these events, accepts deliberately unselected suites, and rejects failed, cancelled or skipped selected suites and mismatched source commits. Unknown paths, unavailable comparison history, initial pushes and manual runs conservatively select all suites. Git diffs cover the complete push range or pull-request merge base, including deleted/renamed paths, without GitHub's path-filter file-count truncation.
 
 | Changed boundary | Routine validation selected |
 | --- | --- |
 | Public documentation, assets, notices or release inventory | Artifact/source packaging checks |
 | Rust Core or root Cargo configuration/lock | All suites |
-| Python bridge, native provider contracts or shared SDK/package metadata | SDK, every framework and artifacts |
+| Descriptive package metadata only | Artifact/source packaging checks |
+| Python bridge, native provider contracts, shared SDK, package identity, dependencies or build configuration | SDK, every framework and artifacts |
 | One framework adapter, its tests or example | That framework and artifacts; LangGraph adapter changes also select SDK type checks |
 | SDK tests or shared lending/quickstart examples | SDK, LangGraph type checks and artifacts |
 | LLM example/tests or shared Python test requirements | LangGraph mock tests and artifacts |
 | Release tools or one workflow | Their consuming suite(s) and artifacts |
 | CI routing or an unclassified input | All suites |
+
+Descriptive metadata means only `project.readme`, `description`, `classifiers`, `urls`, `authors`, `maintainers` and `keywords`. The detector parses both committed `pyproject.toml` snapshots and compares everything else, including types. Package name/version, Python requirements, dependencies, optional extras, build backend, Maturin features and unknown fields retain all Python consumers. Missing or malformed snapshots cannot claim this exception. Other changed files still contribute their own consumers.
 
 The detector's representative tests run before selection on every CI event. Maintain its consumer map when adding imports, build inputs or workflows. Superseded push/PR runs are cancelled within their own workflow/ref group. Manual candidate and publishing concurrency groups remain non-cancelling; a candidate's nested full CI has a distinct caller group and cannot be cancelled by routine pushes.
 
