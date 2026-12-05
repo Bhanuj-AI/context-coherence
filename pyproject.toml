@@ -50,6 +50,9 @@ llm-example = ["langgraph==1.2.24", "openai>=1.100,<3", "python-dotenv>=1,<2"]
 # Optional path dependencies must also be present in a base-feature source distribution.
 include = [
   { path = "providers/**/*", format = "sdist" },
+  { path = "assets/mascot.png", format = "sdist" },
+  { path = "assets/wordmark-dark.png", format = "sdist" },
+  { path = "assets/wordmark-light.png", format = "sdist" },
   { path = ".github/workflows/*.yml", format = "sdist" },
   { path = ".github/ISSUE_TEMPLATE/*.md", format = "sdist" },
   { path = ".github/PULL_REQUEST_TEMPLATE.md", format = "sdist" },

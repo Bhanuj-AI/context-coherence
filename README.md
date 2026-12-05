@@ -1,3 +1,12 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/wordmark-light.png">
+    <img src="assets/wordmark-dark.png" alt="Co2 — Context Coherence" width="220">
+  </picture>
+  <br>
+  <img src="assets/mascot.png" alt="Python snake and Rust crab mascot for Co2" width="130">
+</p>
+
 # Co2 — Context Coherence
 
 **Dependency-aware context validity and selective recomputation for AI agents and long-running computational workflows.**
