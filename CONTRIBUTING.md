@@ -4,6 +4,12 @@
 
 Start with [component ownership](docs/repository-structure.md), [public contracts](docs/public-api.md) and the [support matrix](docs/capabilities.md). The Rust authority owns domain correctness. Python translates its contracts. Frameworks own orchestration; providers own bounded execution through reviewed native interfaces. Keep changes at the component that owns the behavior.
 
+## Report and Propose Changes
+
+Use the [issue chooser](https://github.com/Bhanuj-AI/context-coherence/issues/new/choose) for a [bug report](.github/ISSUE_TEMPLATE/bug_report.md), [feature request](.github/ISSUE_TEMPLATE/feature_request.md) or [coherence design discussion](.github/ISSUE_TEMPLATE/coherence_design.md). Include a minimal synthetic example, affected version and relevant trust or compatibility boundaries. Report vulnerabilities privately through the [security policy](SECURITY.md).
+
+Use the [pull request template](.github/PULL_REQUEST_TEMPLATE.md) to record the behavior change, validation, compatibility and effects on coherence or trust boundaries.
+
 ## Preserve Correctness
 
 Retain full-snapshot validation before publication, explicit immutable provenance, replay/ABA fencing and conservative dependency fallback. Do not infer completeness from framework state or resource reads. Plans classify work; the host chooses and executes it. Human decisions, side effects and irreversible work retain their revalidation/block/escalation rules.
@@ -33,7 +39,7 @@ Keep the small-stack deep-chain and exponential explanation-budget tests. Use sy
 
 ## Understand CI Selection
 
-[CI](.github/workflows/ci.yml) selects suites from changed paths and their shared/transitive inputs. Documentation-only changes run source/artifact checks; shared Rust/SDK changes fan out to their consumers. Unknown files or unavailable diff history run every routine suite. Update `tools/ci_changes.py` and its representative tests when adding a consumer or workflow.
+[CI](.github/workflows/ci.yml) runs on pull requests and pushes to `main`; feature-branch pushes avoid a duplicate run. Branches without a pull request can run CI manually. It selects suites from changed paths and their shared/transitive inputs. Documentation-only changes and verified descriptive-only `pyproject.toml` changes run source/artifact checks; shared Rust/SDK changes fan out to their consumers. Package identity, dependencies, Python requirements and build configuration retain every Python consumer. Unknown files or unavailable diff history run every routine suite. Update `tools/ci_changes.py` and its representative tests when adding a consumer or workflow.
 
 Require the final **`CI`** status check, which reports even when unrelated suites are skipped. Avoid requiring conditional matrix jobs. Individual suites remain manually runnable; manual CI and release candidates run all suites without filtering. Release qualification remains bound to its exact source commit, complete full-CI/native/platform/audit matrix and explicit approvals. Routine cancellation cannot cancel release or publication runs.
 

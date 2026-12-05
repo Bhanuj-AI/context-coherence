@@ -1,4 +1,8 @@
 # Reviewed source-distribution inputs. Update deliberately when adding public files.
+.github/ISSUE_TEMPLATE/bug_report.md
+.github/ISSUE_TEMPLATE/coherence_design.md
+.github/ISSUE_TEMPLATE/feature_request.md
+.github/PULL_REQUEST_TEMPLATE.md
 .github/workflows/ci.yml
 .github/workflows/claude-agents.yml
 .github/workflows/google-adk.yml

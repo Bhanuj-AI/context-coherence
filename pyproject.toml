@@ -51,6 +51,8 @@ llm-example = ["langgraph==1.2.24", "openai>=1.100,<3", "python-dotenv>=1,<2"]
 include = [
   { path = "providers/**/*", format = "sdist" },
   { path = ".github/workflows/*.yml", format = "sdist" },
+  { path = ".github/ISSUE_TEMPLATE/*.md", format = "sdist" },
+  { path = ".github/PULL_REQUEST_TEMPLATE.md", format = "sdist" },
   { path = ".gitignore", format = "sdist" },
 ]
 exclude = [".github/workflows/feasibility.yml", "console.sh", "docs/adr/**", "docs/research/**", "docs/results/**", "docs/infra/**", "examples/results/**", "feasibility/**", "spikes/**", "**/design-handover*/**", "**/target/**", "**/.venv/**", "**/__pycache__/**", ".env", ".env.*", "**/.env", "**/.env.*", "*.zip", "**/*.zip", "*.pdf", "**/*.pdf", "TIMELINE.md", ".mypy_cache/**", ".pytest_cache/**", "release-private/**"]
