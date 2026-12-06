@@ -1,0 +1,48 @@
+{
+  "baseline": {
+    "by_output": {
+      "finding_a": 2,
+      "finding_b": 2,
+      "finding_c": 2,
+      "method_check": 2,
+      "research_report": 2
+    },
+    "elapsed_seconds": 3.2e-05,
+    "result_sha256": "25f727894b4acad4b36455514ca4d1b837912811fe19399dcd8a48e67b9968a9",
+    "total_executions": 10
+  },
+  "co2": {
+    "by_output": {
+      "finding_a": 2,
+      "finding_b": 1,
+      "finding_c": 1,
+      "method_check": 1,
+      "research_report": 2
+    },
+    "default_plan": {
+      "assess/finding_a": "block",
+      "assess/finding_b": "reuse",
+      "assess/finding_c": "reuse",
+      "assess/method_check": "reuse",
+      "research_report/default": "block"
+    },
+    "elapsed_seconds": 0.000608,
+    "fallback_assurance": null,
+    "late_result_rejected": true,
+    "permitted_plan": {
+      "assess/finding_a": "recompute",
+      "assess/finding_b": "reuse",
+      "assess/finding_c": "reuse",
+      "assess/method_check": "reuse",
+      "research_report/default": "recompute"
+    },
+    "planning_seconds": 7.1e-05,
+    "preserved": 3,
+    "recomputed": 2,
+    "result_sha256": "25f727894b4acad4b36455514ca4d1b837912811fe19399dcd8a48e67b9968a9",
+    "security_operations_executed": null,
+    "total_executions": 7
+  },
+  "mode": "deterministic",
+  "scenario": "evolving-evidence"
+}

@@ -1,0 +1,48 @@
+{
+  "baseline": {
+    "by_output": {
+      "credit_assessment": 2,
+      "eligibility": 2,
+      "identity_check": 2,
+      "recommendation": 2,
+      "risk_assessment": 2
+    },
+    "elapsed_seconds": 2.7e-05,
+    "result_sha256": "5002354bf8279deea00fe79152645150e3f4e21f1d636a5624b3dcdd84faf00c",
+    "total_executions": 10
+  },
+  "co2": {
+    "by_output": {
+      "credit_assessment": 1,
+      "eligibility": 2,
+      "identity_check": 1,
+      "recommendation": 2,
+      "risk_assessment": 1
+    },
+    "default_plan": {
+      "assess/credit_assessment": "reuse",
+      "assess/eligibility": "recompute",
+      "assess/identity_check": "reuse",
+      "assess/risk_assessment": "reuse",
+      "recommendation/default": "recompute"
+    },
+    "elapsed_seconds": 0.000565,
+    "fallback_assurance": null,
+    "late_result_rejected": true,
+    "permitted_plan": {
+      "assess/credit_assessment": "reuse",
+      "assess/eligibility": "recompute",
+      "assess/identity_check": "reuse",
+      "assess/risk_assessment": "reuse",
+      "recommendation/default": "recompute"
+    },
+    "planning_seconds": 6.3e-05,
+    "preserved": 3,
+    "recomputed": 2,
+    "result_sha256": "5002354bf8279deea00fe79152645150e3f4e21f1d636a5624b3dcdd84faf00c",
+    "security_operations_executed": null,
+    "total_executions": 7
+  },
+  "mode": "deterministic",
+  "scenario": "loan-assessment"
+}
