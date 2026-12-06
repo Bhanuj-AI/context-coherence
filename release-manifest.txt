@@ -249,6 +249,7 @@ examples/provider_substitution.py
 examples/python_sdk_parity.rs
 examples/quickstart.py
 examples/selective_plan.rs
+examples/strategy_comparison.py
 examples/use_cases/live.py
 examples/use_cases/measurements/coding-agents.json
 examples/use_cases/measurements/evolving-evidence.json
@@ -295,6 +296,7 @@ python_tests/test_hardening.py
 python_tests/test_lifecycle.py
 python_tests/test_parity.py
 python_tests/test_sdk.py
+python_tests/test_strategy_comparison.py
 python_tests/test_use_cases.py
 release-manifest.txt
 requirements/audit.in
