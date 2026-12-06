@@ -30,20 +30,6 @@ Co2 provides new approach:
 - selective invalidation and
 - execution-aware recomputation planning.
 
-Consider a lending workflow in which customer eligibility depends on employment status, credit assessment depends on credit history, and a recommendation depends on both assessments.
-
-```mermaid
-flowchart TD
-    A[Employment Status] --> C[Eligibility Assessment]
-    B[Credit History] --> D[Credit Assessment]
-    C --> E[Recommendation]
-    D --> E
-    E --> F[Human Approval]
-    F --> G[Funding]
-```
-
-When employment status changes, the eligibility assessment and its downstream dependents may become stale, while the independent credit assessment remains valid. Co2 identifies these relationships and produces a dependency-ordered plan that respects the execution semantics of each computation. Not every stale computation should be automatically executed again.
-
 ## Core Capabilities
 
 | Capability | Description |
@@ -167,7 +153,7 @@ flowchart LR
 
 When employment status changes, the eligibility assessment and its downstream dependents may become stale, while the independent credit assessment remains valid. Co2 identifies these relationships and produces a dependency-ordered plan that respects the execution semantics of each computation. Not every stale computation should be automatically executed again.
 
-This recurring example uses synthetic data and simulated historical decisions. It makes no real lending decision or transfer. Selective credit reuse requires an accurate dependency contract.
+This example uses synthetic data and simulated historical decisions. It makes no real lending decision or transfer. Selective credit reuse requires an accurate dependency contract.
 
 [Explore business value and fit](docs/discover.md), including when a simple application does not need Co2.
 
