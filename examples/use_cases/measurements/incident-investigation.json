@@ -1,0 +1,54 @@
+{
+  "baseline": {
+    "by_output": {
+      "asset_finding": 2,
+      "incident_report": 2,
+      "log_finding": 2,
+      "policy_finding": 2,
+      "threat_finding": 2
+    },
+    "elapsed_seconds": 2.9e-05,
+    "result_sha256": "3fd3062f5d15f1fbed6865c6349c975666960804a228ed4b07aedf7b43351595",
+    "total_executions": 10
+  },
+  "co2": {
+    "by_output": {
+      "asset_finding": 1,
+      "incident_report": 2,
+      "log_finding": 1,
+      "policy_finding": 1,
+      "threat_finding": 2
+    },
+    "default_plan": {
+      "assess/asset_finding": "reuse",
+      "assess/log_finding": "reuse",
+      "assess/policy_finding": "reuse",
+      "assess/threat_finding": "recompute",
+      "containment/default": "block",
+      "destructive_remediation/default": "escalate",
+      "incident_report/default": "recompute",
+      "untrusted_observation/default": "recompute"
+    },
+    "elapsed_seconds": 0.000649,
+    "fallback_assurance": "llm_fallback",
+    "late_result_rejected": true,
+    "permitted_plan": {
+      "assess/asset_finding": "reuse",
+      "assess/log_finding": "reuse",
+      "assess/policy_finding": "reuse",
+      "assess/threat_finding": "recompute",
+      "containment/default": "block",
+      "destructive_remediation/default": "escalate",
+      "incident_report/default": "recompute",
+      "untrusted_observation/default": "recompute"
+    },
+    "planning_seconds": 8.4e-05,
+    "preserved": 3,
+    "recomputed": 2,
+    "result_sha256": "3fd3062f5d15f1fbed6865c6349c975666960804a228ed4b07aedf7b43351595",
+    "security_operations_executed": 0,
+    "total_executions": 7
+  },
+  "mode": "deterministic",
+  "scenario": "incident-investigation"
+}

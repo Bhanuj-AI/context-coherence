@@ -1,0 +1,28 @@
+{
+  "aggregate_replaced": true,
+  "calls": 8,
+  "default_plan": {
+    "finding_a": "block",
+    "finding_b": "reuse",
+    "finding_c": "reuse",
+    "method_check": "reuse",
+    "research_report": "block"
+  },
+  "framework": "langgraph",
+  "input_tokens": 716,
+  "late_result_rejected": true,
+  "measurement_note": "Synthetic live run. No raw prompts or model outputs retained; nondeterministic outputs may differ between runs.",
+  "mode": "live",
+  "model": "gpt-4.1-mini",
+  "output_tokens": 367,
+  "permitted_plan": {
+    "finding_a": "recompute",
+    "finding_b": "reuse",
+    "finding_c": "reuse",
+    "method_check": "reuse",
+    "research_report": "recompute"
+  },
+  "preserved_outputs": 3,
+  "provider_reported_cost_usd": null,
+  "scenario": "evolving-evidence"
+}

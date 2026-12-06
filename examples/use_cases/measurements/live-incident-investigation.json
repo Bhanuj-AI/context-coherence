@@ -1,0 +1,28 @@
+{
+  "aggregate_replaced": true,
+  "calls": 8,
+  "default_plan": {
+    "asset_finding": "reuse",
+    "incident_report": "block",
+    "log_finding": "reuse",
+    "policy_finding": "reuse",
+    "threat_finding": "block"
+  },
+  "framework": "claude-agents",
+  "input_tokens": null,
+  "late_result_rejected": true,
+  "measurement_note": "Synthetic live run. No raw prompts or model outputs retained; nondeterministic outputs may differ between runs.",
+  "mode": "live",
+  "model": "claude-haiku-4-5",
+  "output_tokens": null,
+  "permitted_plan": {
+    "asset_finding": "reuse",
+    "incident_report": "recompute",
+    "log_finding": "reuse",
+    "policy_finding": "reuse",
+    "threat_finding": "recompute"
+  },
+  "preserved_outputs": 3,
+  "provider_reported_cost_usd": 0.019864999999999997,
+  "scenario": "incident-investigation"
+}

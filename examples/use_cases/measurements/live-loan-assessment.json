@@ -1,0 +1,28 @@
+{
+  "aggregate_replaced": true,
+  "calls": 8,
+  "default_plan": {
+    "credit_assessment": "reuse",
+    "eligibility": "block",
+    "identity_check": "reuse",
+    "recommendation": "block",
+    "risk_assessment": "reuse"
+  },
+  "framework": "openai-agents",
+  "input_tokens": 669,
+  "late_result_rejected": true,
+  "measurement_note": "Synthetic live run. No raw prompts or model outputs retained; nondeterministic outputs may differ between runs.",
+  "mode": "live",
+  "model": "gpt-4.1-mini",
+  "output_tokens": 318,
+  "permitted_plan": {
+    "credit_assessment": "reuse",
+    "eligibility": "recompute",
+    "identity_check": "reuse",
+    "recommendation": "recompute",
+    "risk_assessment": "reuse"
+  },
+  "preserved_outputs": 3,
+  "provider_reported_cost_usd": null,
+  "scenario": "loan-assessment"
+}
