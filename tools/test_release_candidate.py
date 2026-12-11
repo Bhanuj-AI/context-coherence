@@ -17,7 +17,7 @@ import zipfile
 from tools import release_candidate as rc
 
 COMMIT = 'a' * 40
-VERSION = '0.1.0'
+VERSION = '0.1.1'
 
 
 def archive(path: Path, values: dict[str, bytes]) -> None:
@@ -47,8 +47,8 @@ class CandidateContracts(unittest.TestCase):
     def setUp(self) -> None:
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup);self.root=Path(self.temp.name);self.inputs=self.root/'inputs';self.inputs.mkdir()
         self.hashes={'README.md':hashlib.sha256(b'Co2 fixture\n').hexdigest()}
-        source=self.inputs/'context_coherence-0.1.0.tar.gz'
-        archive(source,{'context_coherence-0.1.0/README.md':b'Co2 fixture\n','context_coherence-0.1.0/PKG-INFO':b'Metadata-Version: 2.4\nName: context-coherence\nVersion: 0.1.0\nRequires-Python: >=3.11,<3.15\n'})
+        source=self.inputs/'context_coherence-0.1.1.tar.gz'
+        archive(source,{'context_coherence-0.1.1/README.md':b'Co2 fixture\n','context_coherence-0.1.1/PKG-INFO':b'Metadata-Version: 2.4\nName: context-coherence\nVersion: 0.1.1\nRequires-Python: >=3.11,<3.15\n'})
         (self.inputs/'source.build.json').write_text(json.dumps({'schema':1,'sdist':source.name,'sha256':rc.digest(source),'source_files':[{'path':n,'sha256':h} for n,h in self.hashes.items()]}))
         for name in rc.wheel_names(VERSION):make_wheel(self.inputs/name,self.hashes)
         self.bundle=self.root/'bundle'
@@ -96,7 +96,7 @@ class CandidateContracts(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'portability'):rc.validate_wheel(p,self.hashes,VERSION)
 
     def test_unsupported_platform_and_local_versions_reject(self) -> None:
-        for name in ['context_coherence-0.1.0-cp314-cp314-linux_x86_64.whl','context_coherence-0.1.0+native.persistence-cp314-cp314-manylinux_2_34_x86_64.whl']:
+        for name in ['context_coherence-0.1.1-cp314-cp314-linux_x86_64.whl','context_coherence-0.1.1+native.persistence-cp314-cp314-manylinux_2_34_x86_64.whl']:
             with self.assertRaisesRegex(ValueError,'unsupported wheel'):rc.validate_wheel(self.inputs/name,self.hashes,VERSION)
 
     def test_manifest_hash_must_match_owner_input(self) -> None:
@@ -110,7 +110,7 @@ class CandidateContracts(unittest.TestCase):
 
     def test_identity_schema_and_unknown_fields_reject(self) -> None:
         self.assemble();original=(self.bundle/'candidate.json').read_bytes()
-        changes=[{'repository':'foreign/project'},{'source_commit':'b'*40},{'version':'0.2.0'},{'schema':2},{'schema':True},{'run_attempt':True},{'source_ref':'refs/tags/v0.1.0'},{'unreviewed':True}]
+        changes=[{'repository':'foreign/project'},{'source_commit':'b'*40},{'version':'0.2.0'},{'schema':2},{'schema':True},{'run_attempt':True},{'source_ref':'refs/tags/v0.1.1'},{'unreviewed':True}]
         for change in changes:
             (self.bundle/'candidate.json').write_bytes(original)
             with self.subTest(change=change),self.assertRaises(ValueError):self.validate(self.rewrite(lambda d:d.update(change)))
@@ -132,7 +132,7 @@ class CandidateContracts(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'path'):self.validate(value)
 
     def test_source_payload_missing_or_substituted_rejects(self) -> None:
-        p=self.inputs/'context_coherence-0.1.0.tar.gz';archive(p,{'context_coherence-0.1.0/README.md':b'changed'})
+        p=self.inputs/'context_coherence-0.1.1.tar.gz';archive(p,{'context_coherence-0.1.1/README.md':b'changed'})
         side=self.inputs/'source.build.json';d=rc.load(side);d['sha256']=rc.digest(p);side.write_text(json.dumps(d))
         with self.assertRaisesRegex(ValueError,'source bytes'):rc.validate_source(p,side,self.hashes,VERSION)
 
@@ -243,7 +243,7 @@ class GitHubContracts(unittest.TestCase):
     def test_redirect_and_http_error_fail_closed(self) -> None:
         def opener(handler):
             handler().redirect_request(None,None,302,'redirect',{},'https://untrusted.invalid')
-        with patch.object(rc.urllib.request,'build_opener',side_effect=opener),self.assertRaisesRegex(ValueError,'redirect'):rc.request_json('https://pypi.org/pypi/context-coherence/0.1.0/json')
+        with patch.object(rc.urllib.request,'build_opener',side_effect=opener),self.assertRaisesRegex(ValueError,'redirect'):rc.request_json('https://pypi.org/pypi/context-coherence/0.1.1/json')
         error=urllib.error.HTTPError('https://pypi.org',503,'error',{},None)
         with patch.object(rc.urllib.request,'build_opener') as make:
             make.return_value.open.side_effect=error

@@ -10,7 +10,7 @@ The base Python distribution is **`context-coherence`** and its import namespace
 
 ## Install from PyPI
 
-[Co2 v0.1.0 is available on PyPI](https://pypi.org/project/context-coherence/0.1.0/).
+[Co2 v0.1.1 is available on PyPI](https://pypi.org/project/context-coherence/0.1.1/).
 
 ```sh
 python -m venv .venv
@@ -21,7 +21,7 @@ python -m pip install context-coherence
 Pin a release when you need a fixed application environment:
 
 ```sh
-python -m pip install 'context-coherence==0.1.0'
+python -m pip install 'context-coherence==0.1.1'
 python -c "import co2; print(co2.Coherence)"
 ```
 
@@ -72,14 +72,14 @@ All variants own the **same** `co2` module through one distribution, **`context-
 
 | Builder variant | Native features | Candidate version | Additional runtime |
 | --- | --- | --- | --- |
-| `base` | None | `0.1.0` | None |
-| `persistence` | `persistence` | `0.1.0+native.persistence` | Supported storage; CPython 3.14 |
-| `expression` | `expression-provider` | `0.1.0+native.expression` | None |
-| `wasmtime` | `wasmtime-provider` | `0.1.0+native.wasmtime` | Wasmtime Python 51.0.0 |
-| `reference` | `reference-providers` | `0.1.0+native.reference` | Wasmtime Python 51.0.0 |
-| `persistence-expression` | Persistence and expression | `0.1.0+native.persistence.expression` | Supported storage; CPython 3.14 |
-| `persistence-wasmtime` | Persistence and Wasmtime | `0.1.0+native.persistence.wasmtime` | Supported storage; CPython 3.14; Wasmtime 51.0.0 |
-| `persistence-reference` | Persistence and both providers | `0.1.0+native.persistence.reference` | Supported storage; CPython 3.14; Wasmtime 51.0.0 |
+| `base` | None | `0.1.1` | None |
+| `persistence` | `persistence` | `0.1.1+native.persistence` | Supported storage; CPython 3.14 |
+| `expression` | `expression-provider` | `0.1.1+native.expression` | None |
+| `wasmtime` | `wasmtime-provider` | `0.1.1+native.wasmtime` | Wasmtime Python 51.0.0 |
+| `reference` | `reference-providers` | `0.1.1+native.reference` | Wasmtime Python 51.0.0 |
+| `persistence-expression` | Persistence and expression | `0.1.1+native.persistence.expression` | Supported storage; CPython 3.14 |
+| `persistence-wasmtime` | Persistence and Wasmtime | `0.1.1+native.persistence.wasmtime` | Supported storage; CPython 3.14; Wasmtime 51.0.0 |
+| `persistence-reference` | Persistence and both providers | `0.1.1+native.persistence.reference` | Supported storage; CPython 3.14; Wasmtime 51.0.0 |
 
 For example:
 
@@ -96,7 +96,7 @@ The builder rejects raw feature overrides that could produce indistinguishable w
 
 PEP 440 local versions distinguish private source rebuilds. They are not separate overlapping distributions and must not be uploaded as upstream public-index releases. See the [packaging specification](https://packaging.python.org/en/latest/specifications/version-specifiers/#local-version-identifiers).
 
-Pin the complete local version, such as `context-coherence==0.1.0+native.persistence`, and retain its exact wheel/hash. An unqualified upgrade can select a future base build; it does not preserve custom native features. Keep variant artifacts separate, install an explicit matching file, and run the verifier with the intended variant after every upgrade. Do not put competing feature builds in a shared index and rely on their lexical ordering.
+Pin the complete local version, such as `context-coherence==0.1.1+native.persistence`, and retain its exact wheel/hash. An unqualified upgrade can select a future base build; it does not preserve custom native features. Keep variant artifacts separate, install an explicit matching file, and run the verifier with the intended variant after every upgrade. Do not put competing feature builds in a shared index and rely on their lexical ordering.
 
 Stop application processes and close authorities before replacing a native extension. Rebuild the same variant for the new source version, install into a clean environment, restart and reconcile durable sources/providers. Never hot-reload different native implementations into one process. Existing stored schema/record/identity codecs and provider SPI remain unchanged; recovery still fences unfinished attempts and does not restore live provider trust or framework sessions.
 
@@ -105,10 +105,10 @@ Stop application processes and close authorities before replacing a native exten
 After verifying the native SDK, install the existing optional extra for LangGraph, OpenAI Agents, Google ADK or Claude Agents using the chosen wheel/version. Follow the corresponding [Build tutorials](examples.md#integrate-agent-frameworks). For example:
 
 ```sh
-python -m pip install 'context-coherence[langgraph]==0.1.0'
-python -m pip install 'context-coherence[openai-agents]==0.1.0'
-python -m pip install 'context-coherence[google-adk]==0.1.0'
-python -m pip install 'context-coherence[claude-agents]==0.1.0'
+python -m pip install 'context-coherence[langgraph]==0.1.1'
+python -m pip install 'context-coherence[openai-agents]==0.1.1'
+python -m pip install 'context-coherence[google-adk]==0.1.1'
+python -m pip install 'context-coherence[claude-agents]==0.1.1'
 ```
 
 For local development, `maturin develop --locked --extras langgraph` installs the LangGraph extra.

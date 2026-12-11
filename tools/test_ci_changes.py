@@ -14,7 +14,7 @@ requires = ["maturin==1.10.2"]
 build-backend = "maturin"
 [project]
 name = "context-coherence"
-version = "0.1.0"
+version = "0.1.1"
 requires-python = ">=3.11,<3.15"
 dependencies = []
 description = "original"
@@ -151,7 +151,7 @@ class GitDiff(unittest.TestCase):
     def test_dependency_identity_build_and_unknown_metadata_changes_keep_python_consumers(self) -> None:
         changes = {
             'name = "context-coherence"': 'name = "changed-package"',
-            'version = "0.1.0"': 'version = "0.2.0"',
+            'version = "0.1.1"': 'version = "0.2.0"',
             'requires-python = ">=3.11,<3.15"': 'requires-python = ">=3.12,<3.15"',
             'dependencies = []': 'dependencies = ["example-package==1.0"]',
             'langgraph==1.2.24': 'langgraph==1.2.25',

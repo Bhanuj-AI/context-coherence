@@ -4,7 +4,7 @@
 
 ## Install reviewed distributions
 
-The distribution name is **`context-coherence`**, the Python import namespace is **`co2`**, and the project brand is **Co2**. The base version is `0.1.0`. Only base wheels and the source distribution belong on the public index. Native feature builds retain distinct private `+native.*` versions; see [native variants and upgrade rules](installation.md#choose-native-features).
+The distribution name is **`context-coherence`**, the Python import namespace is **`co2`**, and the project brand is **Co2**. The base version is `0.1.1`. Only base wheels and the source distribution belong on the public index. Native feature builds retain distinct private `+native.*` versions; see [native variants and upgrade rules](installation.md#choose-native-features).
 
 Install a reviewed local wheel matching your interpreter and platform:
 
@@ -16,18 +16,18 @@ python tools/verify_installation.py --variant base --wheel /path/to/the/matching
 Install the base package or an optional framework extra from PyPI:
 
 ```sh
-python -m pip install 'context-coherence==0.1.0'
-python -m pip install 'context-coherence[langgraph]==0.1.0'
-python -m pip install 'context-coherence[openai-agents]==0.1.0'
-python -m pip install 'context-coherence[google-adk]==0.1.0'
-python -m pip install 'context-coherence[claude-agents]==0.1.0'
+python -m pip install 'context-coherence==0.1.1'
+python -m pip install 'context-coherence[langgraph]==0.1.1'
+python -m pip install 'context-coherence[openai-agents]==0.1.1'
+python -m pip install 'context-coherence[google-adk]==0.1.1'
+python -m pip install 'context-coherence[claude-agents]==0.1.1'
 ```
 
 Extras install optional Python dependencies; they cannot activate persistence or native providers absent from a base wheel. Build requirements and local installation remain in the [installation guide](installation.md).
 
 ## Match supported platforms
 
-Every release bundle must contain all of the following interpreter-specific base wheels and one `context_coherence-0.1.0.tar.gz` source distribution:
+Every release bundle must contain all of the following interpreter-specific base wheels and one `context_coherence-0.1.1.tar.gz` source distribution:
 
 | Build/installation runner | Architecture | CPython / ABI pairs | Exact platform tag | Wheel count |
 | --- | --- | --- | --- | --- |
@@ -35,7 +35,7 @@ Every release bundle must contain all of the following interpreter-specific base
 | `ubuntu-24.04-arm` | ARM64 | Same four pairs | `manylinux_2_34_aarch64` | 4 |
 | `macos-26` | Apple Silicon | Same four pairs | `macosx_11_0_arm64` | 4 |
 
-Example: `context_coherence-0.1.0-cp314-cp314-manylinux_2_34_x86_64.whl`. Only standard GIL-enabled CPython 3.11–3.14 is in this matrix. There are no `abi3`, free-threaded, Windows, macOS Intel, musllinux or universal wheels. Configuring this matrix is not a claim that its unexecuted jobs passed. The [capability matrix](capabilities.md) defines the qualified runtime and storage boundaries.
+Example: `context_coherence-0.1.1-cp314-cp314-manylinux_2_34_x86_64.whl`. Only standard GIL-enabled CPython 3.11–3.14 is in this matrix. There are no `abi3`, free-threaded, Windows, macOS Intel, musllinux or universal wheels. Configuring this matrix is not a claim that its unexecuted jobs passed. The [capability matrix](capabilities.md) defines the qualified runtime and storage boundaries.
 
 `manylinux_2_34` promises a compatible glibc 2.34+ ABI on the named architecture, not glibc 2.17 / manylinux2014 or Alpine/musl portability. Retained native Linux artifacts have this tag and auditwheel reports identify GLIBC_2.34 requirements. The candidate must independently pass the same floor: mismatched tags or auditwheel reports block sealing. The publisher does not retag an artifact. A build on a newer host is not permission to claim an older manylinux floor. See [PyPA compatibility tags](https://packaging.python.org/en/latest/specifications/platform-compatibility-tags/#manylinux).
 

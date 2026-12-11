@@ -159,7 +159,7 @@ This example uses synthetic data and simulated historical decisions. It makes no
 
 ## 02 — Get Started
 
-[Co2 v0.1.0 is available on PyPI](https://pypi.org/project/context-coherence/0.1.0/).
+[Co2 v0.1.1 is available on PyPI](https://pypi.org/project/context-coherence/0.1.1/).
 
 Install the **base in-memory SDK** with standard GIL-enabled CPython 3.11–3.14:
 

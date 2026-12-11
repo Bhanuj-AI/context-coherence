@@ -61,7 +61,7 @@ Use Python 3.11 or newer and install the released SDK in a fresh environment:
 ```sh
 python -m venv .venv-use-cases
 . .venv-use-cases/bin/activate
-python -m pip install context-coherence==0.1.0
+python -m pip install context-coherence==0.1.1
 python examples/use_cases/run.py supply-chain
 ```
 
@@ -108,7 +108,7 @@ This optional mode runs the same synthetic dependency scenario with **LangGraph 
 Install the pinned framework dependencies in the same environment and configure `OPENAI_API_KEY` externally or in an untracked `.env` file:
 
 ```sh
-python -m pip install "context-coherence[llm-example]==0.1.0"
+python -m pip install "context-coherence[llm-example]==0.1.1"
 python examples/use_cases/live.py supply-chain --live --env-file .env
 ```
 

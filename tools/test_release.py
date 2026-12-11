@@ -2,6 +2,7 @@
 from pathlib import Path
 import tarfile
 import tempfile
+import tomllib
 import io
 import unittest
 import zipfile
@@ -10,6 +11,28 @@ from tools.check_release import CANARY, audit, check_path, check_bytes
 
 
 class ReleaseChecks(unittest.TestCase):
+    def test_release_versions_align_across_manifests_and_locks(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        version = tomllib.loads((root / "pyproject.toml").read_text())["project"]["version"]
+        manifests = ["Cargo.toml", "bindings/python/Cargo.toml",
+                     "crates/provider-host/Cargo.toml", "crates/provider-spi/Cargo.toml",
+                     "providers/bounded-expression/Cargo.toml", "providers/wasmtime/Cargo.toml"]
+        for name in manifests:
+            with self.subTest(manifest=name):
+                path = root / name
+                data = tomllib.loads(path.read_text())
+                self.assertEqual(data["package"]["version"], version)
+                for section in ("dependencies", "dev-dependencies", "build-dependencies"):
+                    for dependency, spec in data.get(section, {}).items():
+                        if dependency.startswith("co2-") and isinstance(spec, dict):
+                            self.assertEqual(spec.get("version"), "=" + version)
+                lock = tomllib.loads(path.with_name("Cargo.lock").read_text())
+                for package in lock.get("package", []):
+                    if package["name"].startswith("co2-"):
+                        self.assertEqual(package["version"], version)
+        workflow = (root / ".github/workflows/release.yml").read_text()
+        self.assertIn("default: '" + version + "'", workflow)
+
     def test_private_paths(self) -> None:
         for path in ["pkg/docs/research/x.md", "pkg/docs/infra/publishing.md", "pkg/.env.production", "pkg/console.sh",
                      "../escape", "/absolute", "pkg/design.pdf", "pkg/a.pem"]:
@@ -23,7 +46,7 @@ class ReleaseChecks(unittest.TestCase):
 
     def test_internal_runbook_rejects_even_if_explicitly_allowlisted(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            member = "context_coherence-0.1.0/docs/infra/publishing.md"
+            member = "context_coherence-0.1.1/docs/infra/publishing.md"
             payload = b"internal owner instructions"
             for name in ["source.tar.gz", "example.whl"]:
                 path = Path(directory) / name
