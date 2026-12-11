@@ -263,7 +263,14 @@ class WorkflowContracts(unittest.TestCase):
         text=(Path(__file__).resolve().parents[1]/'.github/workflows/release-candidate.yml').read_text()
         self.assertEqual(text.count('python tools/prepare_source.py'),1)
         self.assertIn('needs: [source, memory, native, audits, full-ci]',text)
-        self.assertIn('cargo-deny --version 0.22.2',text)
+        self.assertIn('cargo-deny-0.22.2.lock', text)
+        self.assertIn('cargo-deny-0.22.2.sha256', text)
+        self.assertIn('sha256sum --check', text)
+        self.assertIn('cargo install --path "$scanner_dir" --locked', text)
+        self.assertIn(
+            '--tool-manifest "$RUNNER_TEMP/cargo-deny-0.22.2/Cargo.toml"',
+            text,
+        )
         self.assertNotIn('self-hosted',text);self.assertIn('python -m auditwheel show',text)
         self.assertIn('label: macos-arm64-apfs',text)
         self.assertEqual(rc.JOBS, {'source', 'audits', 'assemble', 'native-macos-arm64-apfs'} |

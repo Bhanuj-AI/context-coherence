@@ -108,7 +108,7 @@ def detect(root: Path, event: dict, name: str, sha: str, force_full: bool = Fals
     except subprocess.CalledProcessError:
         raise ValueError("CI checkout must match its exact source commit") from None
     if force_full or name in {"workflow_dispatch", "workflow_call"}:
-        return {"sha": sha, "full": True, "suites": list(SUITES), "reason": "unfiltered manual/release validation"}
+        return {"sha": sha, "full": True, "full_matrix": True, "suites": list(SUITES), "reason": "unfiltered manual/release validation"}
     try:
         if name == "push":
             base, head = event["before"], sha
@@ -124,9 +124,9 @@ def detect(root: Path, event: dict, name: str, sha: str, force_full: bool = Fals
         paths = [path for path in git(root, "diff", "--no-renames", "--name-only", "-z", base, head, "--").split("\0") if path]
         descriptive = "pyproject.toml" in paths and descriptive_pyproject_change(root, base, head)
         selected = affected(paths, descriptive_pyproject=descriptive)
-        return {"sha": sha, "full": selected == set(SUITES), "suites": [suite for suite in SUITES if suite in selected], "reason": "changed paths and transitive consumers"}
+        return {"sha": sha, "full": selected == set(SUITES), "full_matrix": False, "suites": [suite for suite in SUITES if suite in selected], "reason": "changed paths and transitive consumers"}
     except (KeyError, TypeError, ValueError, subprocess.CalledProcessError):
-        return {"sha": sha, "full": True, "suites": list(SUITES), "reason": "diff unavailable; conservative full validation"}
+        return {"sha": sha, "full": True, "full_matrix": True, "suites": list(SUITES), "reason": "diff unavailable; conservative full validation"}
 
 
 def check_needs(needs: dict, sha: str) -> None:
@@ -143,6 +143,8 @@ def check_needs(needs: dict, sha: str) -> None:
             raise ValueError("required CI suite did not pass: " + suite)
     if outputs.get("full") != str(all(outputs[suite] == "true" for suite in SUITES)).lower():
         raise ValueError("inconsistent full-validation evidence")
+    if outputs.get("full_matrix") not in {"true", "false"} or (outputs["full_matrix"] == "true" and outputs["full"] != "true"):
+        raise ValueError("inconsistent compatibility-matrix evidence")
 
 
 def main() -> None:
@@ -156,7 +158,8 @@ def main() -> None:
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
     plan = detect(Path.cwd(), event, os.environ["GITHUB_EVENT_NAME"], os.environ["GITHUB_SHA"], os.environ.get("CI_FULL") == "true")
     outputs = {suite: str(suite in plan["suites"]).lower() for suite in SUITES}
-    outputs.update(sha=plan["sha"], full=str(plan["full"]).lower())
+    outputs.update(sha=plan["sha"], full=str(plan["full"]).lower(),
+                   full_matrix=str(plan["full_matrix"]).lower())
     with open(os.environ["GITHUB_OUTPUT"], "a") as target:
         target.write("".join(f"{key}={value}\n" for key, value in outputs.items()))
     print(json.dumps(plan, sort_keys=True))

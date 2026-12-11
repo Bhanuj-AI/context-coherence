@@ -27,6 +27,7 @@ jobs:
       claude_agents: ${{ steps.paths.outputs.claude_agents }}
       artifacts: ${{ steps.paths.outputs.artifacts }}
       full: ${{ steps.paths.outputs.full }}
+      full_matrix: ${{ steps.paths.outputs.full_matrix }}
       sha: ${{ steps.paths.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -49,22 +50,32 @@ jobs:
     needs: changes
     if: needs.changes.outputs.sdk == 'true'
     uses: ./.github/workflows/python-sdk.yml
+    with:
+      full: ${{ needs.changes.outputs.full_matrix == 'true' }}
   langgraph:
     needs: changes
     if: needs.changes.outputs.langgraph == 'true'
     uses: ./.github/workflows/langgraph.yml
+    with:
+      full: ${{ needs.changes.outputs.full_matrix == 'true' }}
   openai_agents:
     needs: changes
     if: needs.changes.outputs.openai_agents == 'true'
     uses: ./.github/workflows/openai-agents.yml
+    with:
+      full: ${{ needs.changes.outputs.full_matrix == 'true' }}
   google_adk:
     needs: changes
     if: needs.changes.outputs.google_adk == 'true'
     uses: ./.github/workflows/google-adk.yml
+    with:
+      full: ${{ needs.changes.outputs.full_matrix == 'true' }}
   claude_agents:
     needs: changes
     if: needs.changes.outputs.claude_agents == 'true'
     uses: ./.github/workflows/claude-agents.yml
+    with:
+      full: ${{ needs.changes.outputs.full_matrix == 'true' }}
   artifacts:
     needs: changes
     if: needs.changes.outputs.artifacts == 'true'

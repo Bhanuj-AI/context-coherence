@@ -117,7 +117,9 @@ class GitDiff(unittest.TestCase):
     def test_push_uses_entire_push_range_not_only_last_commit(self) -> None:
         self.commit({"src/domain.rs": "changed"})
         head = self.commit({"README.md": "docs"})
-        self.assertEqual(set(detect(self.root, {"before": self.base}, "push", head)["suites"]), set(SUITES))
+        plan = detect(self.root, {"before": self.base}, "push", head)
+        self.assertEqual(set(plan["suites"]), set(SUITES))
+        self.assertTrue(plan["full"]); self.assertFalse(plan["full_matrix"])
 
     def test_documentation_only_push_is_packaging_only(self) -> None:
         head = self.commit({"docs/spacing and unicode é.md": "public"})
@@ -221,13 +223,15 @@ class GitDiff(unittest.TestCase):
         for event in [{}, {"before": "0" * 40}, {"before": "b" * 40}, {"before": "--bad"}]:
             with self.subTest(event=event):
                 plan = detect(self.root, event, "push", self.base)
-                self.assertTrue(plan["full"]); self.assertEqual(set(plan["suites"]), set(SUITES))
+                self.assertTrue(plan["full"]); self.assertTrue(plan["full_matrix"])
+                self.assertEqual(set(plan["suites"]), set(SUITES))
 
     def test_manual_and_release_calls_are_unfiltered_even_for_empty_diff(self) -> None:
         for name, force in [("workflow_dispatch", False), ("workflow_call", False), ("push", True)]:
             with self.subTest(name=name, force=force):
                 plan = detect(self.root, {"before": self.base}, name, self.base, force)
-                self.assertTrue(plan["full"]); self.assertEqual(set(plan["suites"]), set(SUITES))
+                self.assertTrue(plan["full"]); self.assertTrue(plan["full_matrix"])
+                self.assertEqual(set(plan["suites"]), set(SUITES))
 
     def test_dirty_checkout_cannot_claim_the_committed_source_identity(self) -> None:
         (self.root / "README.md").write_text("uncommitted changes")
@@ -242,7 +246,7 @@ class GitDiff(unittest.TestCase):
 class RequiredStatus(unittest.TestCase):
     def needs(self, selected: set[str]) -> dict:
         outputs = {suite: str(suite in selected).lower() for suite in SUITES}
-        outputs.update(sha="a" * 40, full=str(selected == set(SUITES)).lower())
+        outputs.update(sha="a" * 40, full=str(selected == set(SUITES)).lower(), full_matrix="false")
         return {"changes": {"result": "success", "outputs": outputs}, **{suite: {"result": "success" if suite in selected else "skipped"} for suite in SUITES}}
 
     def test_unaffected_skips_do_not_block_required_status(self) -> None:
@@ -261,6 +265,16 @@ class RequiredStatus(unittest.TestCase):
             modified = copy.deepcopy(data); mutate(modified)
             with self.assertRaises(ValueError): check_needs(modified, "a" * 40)
 
+    def test_full_matrix_requires_all_suites_and_explicit_depth(self) -> None:
+        data = self.needs(set(SUITES))
+        data["changes"]["outputs"]["full_matrix"] = "true"
+        check_needs(data, "a" * 40)
+        for depth in ("true", "unknown", None):
+            partial = self.needs({"sdk", "artifacts"})
+            partial["changes"]["outputs"]["full_matrix"] = depth
+            with self.subTest(depth=depth), self.assertRaisesRegex(ValueError, "compatibility-matrix"):
+                check_needs(partial, "a" * 40)
+
     def test_unselected_job_failure_is_never_hidden(self) -> None:
         data = self.needs({"artifacts"}); data["core"]["result"] = "failure"
         with self.assertRaises(ValueError): check_needs(data, "a" * 40)
@@ -278,7 +292,32 @@ class WorkflowBoundaries(unittest.TestCase):
         self.assertIn("fetch-depth: 0", text); self.assertIn("--check-needs", text)
         for name in WORKFLOWS.values():
             self.assertIn("uses: ./.github/workflows/" + name, text)
-            self.assertIn("on: [workflow_call, workflow_dispatch]", (ROOT / ".github/workflows" / name).read_text())
+            workflow = (ROOT / ".github/workflows" / name).read_text()
+            if name in {"rust-core.yml", "release-artifacts.yml"}:
+                self.assertIn("on: [workflow_call, workflow_dispatch]", workflow)
+            else:
+                self.assertIn("workflow_call:\n    inputs:\n      full:\n        type: boolean\n        default: true", workflow)
+                self.assertIn("workflow_dispatch:", workflow)
+                self.assertIn("full: ${{ needs.changes.outputs.full_matrix == 'true' }}", text)
+
+    def test_compatibility_matrices_preserve_release_depth(self) -> None:
+        prefix = "        python: ${{ fromJSON((inputs.full || github.event_name == 'workflow_dispatch') && "
+        for suite, name in WORKFLOWS.items():
+            if suite in {"core", "artifacts"}:
+                continue
+            workflow = (ROOT / ".github/workflows" / name).read_text()
+            full = '["3.11","3.12","3.13","3.14"]' if suite == "sdk" else '["3.11","3.14"]'
+            routine = '["3.11","3.14"]' if suite == "sdk" else '["3.11"]'
+            expected = prefix + repr(full) + " || " + repr(routine) + ") }}"
+            with self.subTest(suite=suite):
+                self.assertIn(expected, workflow)
+        sdk = (ROOT / ".github/workflows/python-sdk.yml").read_text()
+        guard = "        if: inputs.full || github.event_name == 'workflow_dispatch' || matrix.python == '3.14'"
+        for command in ("cargo fmt --check", "cargo fmt --manifest-path bindings/python/Cargo.toml --check",
+                        "cargo test --locked", "cargo test --locked --features provider-admission",
+                        "cargo test --locked --manifest-path crates/provider-host/Cargo.toml",
+                        "cargo test --locked --manifest-path providers/bounded-expression/Cargo.toml"):
+            self.assertIn("      - run: " + command + "\n" + guard, sdk)
 
     def test_cancel_only_superseded_routine_events_not_release_or_publish(self) -> None:
         text = (ROOT / ".github/workflows/ci.yml").read_text()
