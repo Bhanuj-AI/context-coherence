@@ -1,8 +1,15 @@
-"""Synthetic inputs and known dependency contracts for the use-case exercises."""
+"""Define synthetic inputs and contracts shared by the use-case examples.
+
+Each Scenario pairs four source names with four independent finding names and
+initial values. Only the first source changes; the final output aggregates all
+findings. Flags select probabilistic planning or historical safety records.
+Values are synthetic and do not represent actual customers or incidents.
+"""
 
 from dataclasses import dataclass
 
 
+# Input, finding and initial-value positions correspond; index zero changes.
 @dataclass(frozen=True)
 class Scenario:
     slug: str
@@ -16,6 +23,7 @@ class Scenario:
     safety: bool = False
 
 
+# Every scenario updates only its first source; findings and values are positional.
 SCENARIOS = {
     "loan-assessment": Scenario(
         "loan-assessment",

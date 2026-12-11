@@ -1,4 +1,11 @@
-"""Actual scoped admission and Co2 plans. Host explicitly owns every execution."""
+"""Inspect selective plans from a reviewed Wasmtime provider.
+
+Run: python examples/wasmtime_selective.py with the Wasmtime-enabled native
+build and wasmtime Python dependency. Synthetic integer workloads demonstrate
+consumed versus granted inputs, changing branches and mandatory controls, and
+rejection of late admissions. The host enrolls the provider and runs every job;
+planning neither executes work nor authorizes external actions.
+"""
 from __future__ import annotations
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -23,16 +30,23 @@ class Host:
         self.provider=self.admin.enroll('local-reference',configuration_version='v1',profiles=tuple(WasmtimeProfile))
         self.sources={};self.lock=RLock();self.counters=counters;self.published=[]
         for n,v in [('a',7),('b',4),('unread',90),('choice',1)]:self.put(n,'v1',v)
+    # Keep source bytes and reported revisions in one host-controlled update.
     def put(self,n,version,value):
+        """Register a source revision and retain the matching synthetic integer value."""
         with self.lock:
             self.core.register_resource(n,version);self.sources[n]=(version,value)
+    # Capture a consistent grant of versioned inputs before executing the module.
     def prepare(self,name,names=('a','b','unread'),text=SUM):
+        """Capture the module, profile and selected versioned input values."""
         with self.lock:
             return self.provider.prepare(name,bytes(w.wat2wasm(text)),resources=[VersionedInteger(n,*self.sources[n]) for n in names])
     def execute(self,name,run):
+        """Execute a prepared native workload and count the actual guest execution."""
         self.counters[name]+=1
         return self.provider.execute(run)
+    # Native execution produces evidence; admission validates it before publication.
     def run(self,name,names=('a','b','unread'),text=SUM):
+        """Prepare, execute and admit one result; assert its scoped assurance."""
         run=self.prepare(name,names,text);evidence=self.execute(name,run)
         record=self.admin.admit(run,evidence);self.published.append(record)
         assert record.provenance.assurance is DependencyAssurance.SCOPED_RUNTIME_ENFORCED
@@ -41,18 +55,24 @@ class Host:
 
 
 def demonstration():
+    """Exercise consumed-input invalidation, control changes, and stale admission.
+
+    Return a JSON-ready report derived from actual provider runs and Co2 plans.
+    """
     counts=Counter();h=Host(counts);hosts=[h];scenarios={}
     first=h.run('sum')
     scenarios['initial']={'output':int.from_bytes(first.artifact.value,'little',signed=True),
         'captured_dependencies':len(first.invocation.dependencies),'effective_dependencies':len(first.provenance.effective),
         'granted':['a','b','unread'],'consumed':[a.dependency.id for a in first.provenance.evidence.accesses],
         'assurance':first.provenance.assurance.value}
+    # Later validity uses admitted effective reads, not every granted input.
     h.put('unread','v2',91);assert h.step('sum').action is PlanAction.REUSE
     scenarios['unread_changed']={'action':h.step('sum').action.value,'actual_executions':counts['sum']}
     h.put('a','v2',8);assert h.step('sum').action is PlanAction.RECOMPUTE
     scenarios['consumed_changed']={'action':h.step('sum').action.value}
     second=h.run('sum');assert first.artifact.attempt!=second.artifact.attempt
     scenarios['replacement']={'actual_executions':counts['sum'],'new_attempt':True,'new_artifact':first.artifact.id!=second.artifact.id}
+    # A new branch execution can consume a different set of inputs.
     branch1=h.run('branch',('choice','a','b'),BRANCH)
     h.put('choice','v2',-1);assert h.step('branch').action is PlanAction.RECOMPUTE
     scenarios['condition_changed']={'action':h.step('branch').action.value}
@@ -61,6 +81,7 @@ def demonstration():
     scenarios['previous_branch_input_changed']={'action':h.step('branch').action.value,'actual_executions':counts['branch'],
         'consumed_before':[a.dependency.id for a in branch1.provenance.evidence.accesses],
         'consumed_after':[a.dependency.id for a in branch2.provenance.evidence.accesses]}
+    # Workload, profile, and provider configuration are mandatory controls.
     for change in ('workload','profile','provider'):
         x=Host(counts);hosts.append(x);name=f'control-{change}';x.run(name)
         if change=='provider':x.admin.enroll('local-reference',configuration_version='v2')
@@ -69,6 +90,8 @@ def demonstration():
         assert x.step(name).action is PlanAction.RECOMPUTE
         scenarios[f'{change}_changed']={'action':x.step(name).action.value,
             'causes':len(x.step(name).causes)}
+    # Even unread captured inputs must remain unchanged until admission. An
+    # A -> B -> A change is also detected through source generations.
     rejected=0
     for changed in ('consumed','unread','aba'):
         x=Host(counts);hosts.append(x);name=f'late-{changed}';run=x.prepare(name)

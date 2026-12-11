@@ -1,4 +1,11 @@
-"""Bounded, synthetic LangGraph/Co2 comparison. No lending actions are performed."""
+"""Compare synthetic LangGraph/Co2 workflows with a bounded model budget.
+
+Run: python examples/llm_lending.py --provider mock with the llm-example extra.
+Mock mode makes no network calls. --provider openai explicitly opts into live
+requests and requires credentials; --help lists call, token, timeout and trial
+limits. Results compare observed execution and usage for this workload; they do
+not prove model equivalence, predict billing, or perform lending actions.
+"""
 from __future__ import annotations
 
 import argparse
@@ -101,6 +108,7 @@ class Meter:
         self.lock = Lock()
         self.events: list[dict[str, Any]] = []
 
+    # Count every model call before dispatch and enforce the shared budget.
     def call(self, phase: str, task: str, inputs: dict[str, Any], *, started: Event | None = None) -> Reasoning:
         with self.lock:
             if len(self.events) >= self.max_calls:
@@ -162,6 +170,12 @@ class State(TypedDict, total=False):
 
 
 class Experiment:
+    """Compare stale, full-refresh and Co2-directed synthetic model workflows.
+
+    The supplied provider may be a local mock or explicitly configured live
+    client. Planning and execution are separate, and measurements are workload-
+    specific rather than a guarantee of model quality or production performance.
+    """
     def __init__(self, provider: Provider, *, model: str = "mock", max_calls: int = 32,
                  max_output_tokens: int = 256) -> None:
         self.model = model
@@ -172,6 +186,8 @@ class Experiment:
         self.policy = PlanPolicy(allow_probabilistic_recomputation=True)
         self.records: dict[str, list[Any]] = {}
         self.records_lock = Lock()
+        # A model result depends on configuration, prompt and schema as well as
+        # customer data; fingerprint each so relevant changes invalidate outputs.
         self.versions = {"status": "active-v1", "history": "good-v1",
                          "model-config": fingerprint({"model": model, "max_output_tokens": max_output_tokens,
                                                       "provider": type(provider).__name__, "provider_configuration": getattr(provider, "configuration", {}), "store": False}),
@@ -181,6 +197,8 @@ class Experiment:
             self.adapter.register_resource(name, version)
         self.counts: Counter[str] = Counter()
 
+    # Capture accessible source/configuration versions before model execution.
+    # Structured declarations are host assertions about the prompt inputs.
     def assess(self, state: State, config: RunnableConfig, task: str, phase: str) -> dict[str, str]:
         versions = state["versions"]
         names = ("status", "model-config", "output-schema", "prompt-eligibility") if task == "eligibility" else ("history", "model-config", "output-schema", "prompt-credit")
@@ -199,6 +217,7 @@ class Experiment:
             self.records.setdefault(task, []).append(result)
         return {task: result.artifact}
 
+    # Recommendation consumes prior artifact identities as well as configuration.
     def recommend(self, state: State, config: RunnableConfig, phase: str) -> dict[str, str]:
         names = ("model-config", "output-schema", "prompt-recommendation")
         artifacts = (("eligibility", state["eligibility"]), ("credit", state["credit"]))
@@ -223,6 +242,7 @@ class Experiment:
         def eligibility(s: State, config: RunnableConfig) -> dict[str, str]: return self.assess(s, config, "eligibility", "initial")
         def credit(s: State, config: RunnableConfig) -> dict[str, str]: return self.assess(s, config, "credit", "initial")
         def recommendation(s: State, config: RunnableConfig) -> dict[str, str]: return self.recommend(s, config, "initial")
+        # Seed historical records only: no approval or funding is performed.
         def history(s: State, config: RunnableConfig) -> dict[str, str]:
             approval = self.adapter.record_historical(s["session"], config, node="approval", versions={},
                 artifacts=(("recommendation", s["recommendation"]),), execution=ExecutionKind.HUMAN_DECISION, value=b"synthetic prior approval")
@@ -234,6 +254,7 @@ class Experiment:
             self.initial_elapsed = perf_counter() - self.run_started
             self.adapter.register_resource("status", "inactive-v2")
             return {"status": "inactive", "versions": {**s["versions"], "status": "inactive-v2"}, "initial_values": values}
+        # Routing uses Co2 dispositions; the graph remains the scheduler.
         def plan(s: State, config: RunnableConfig) -> dict[str, Any]:
             self.adapter.validate_snapshot(s["session"], config, {n: s[n] for n in ("eligibility", "credit", "recommendation", "approval", "funding")})
             start = perf_counter()
@@ -244,6 +265,7 @@ class Experiment:
                 return {n: next(step.action.value for step in p.steps if step.computation == self.adapter.computation_id(n))
                         for n in ("eligibility", "credit", "recommendation", "approval", "funding")}
             d, a = actions(default), actions(permitted)
+            # Fail closed on an unexpected plan before the graph takes a route.
             expected = {"eligibility": "recompute", "credit": "reuse", "recommendation": "recompute", "approval": "revalidate", "funding": "escalate"}
             if a != expected or d["eligibility"] != "block":
                 raise RuntimeError("unexpected Co2 plan; graph remains on hold")
@@ -266,6 +288,7 @@ class Experiment:
         return g.compile()
 
     def run(self) -> dict[str, Any]:
+        """Execute the selective graph and a separate full-refresh comparison."""
         before = perf_counter()
         self.run_started = before
         state: State = self.build_graph().invoke({"session": self.adapter.session_id, "versions": self.versions.copy(),
@@ -275,6 +298,7 @@ class Experiment:
         # The full-refresh branch has its own authority and publishes each output.
         # It uses the same provider, model, prompts, schema and changed inputs.
         start = perf_counter()
+        # Full refresh gets a separate authority but uses the same model inputs.
         full = Experiment(self.meter.provider, model=self.model, max_calls=self.meter.max_calls,
                           max_output_tokens=self.max_output_tokens)
         full.meter = self.meter
@@ -312,7 +336,9 @@ class Experiment:
                 "historical_operations_replayed": 0,
                 "attempt_ids_unique": len({r.attempt for records in self.records.values() for r in records}) == sum(map(len, self.records.values()))}
 
+    # A controlled in-flight update checks publication fencing separately.
     def late_result(self) -> dict[str, Any]:
+        """Probe publication fencing by changing an input during a pending model call."""
         started, release = Event(), Event()
         versions = {"status": "inactive-v2", "model-config": self.versions["model-config"],
                     "output-schema": self.versions["output-schema"], "prompt-eligibility": self.versions["prompt-eligibility"]}
@@ -349,6 +375,7 @@ class Experiment:
 
 
 def main() -> None:
+    """Parse provider, budget and output options, then print or save the report."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--provider", choices=("mock", "openai"), default="mock")
     parser.add_argument("--model", default="gpt-4.1-mini")

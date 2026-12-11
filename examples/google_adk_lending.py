@@ -1,4 +1,11 @@
-"""Google ADK + Co2 synthetic lending. Mock by default; no real decisions."""
+"""Run a synthetic lending workflow through the Google ADK adapter.
+
+Run: python examples/google_adk_lending.py with the google-adk extra.
+Default mock mode needs no credentials or network; --live explicitly opts into
+bounded provider requests and requires credentials. The host compares plans,
+reuses credit, refreshes eligible work and probes a late result. ADK session
+state does not itself prove dependency completeness or authorize an action.
+"""
 from __future__ import annotations
 
 import argparse
@@ -69,6 +76,7 @@ class CountingModel(BaseLlm):
 
 
 def output(event: Any) -> bytes:
+    """Validate the expected JSON decision and encode canonical bytes for publication."""
     if not event.content or not event.content.parts or len(event.content.parts) != 1:
         raise ValueError('expected one text response')
     text = event.content.parts[0].text
@@ -79,6 +87,11 @@ def output(event: Any) -> bytes:
 
 
 async def run_workflow(*, live: bool = False, model: str = 'gemini-2.5-flash') -> dict[str, Any]:
+    """Run the synthetic ADK workflow and compare default and permitted plans.
+
+    Mock mode is local; live mode explicitly contacts the configured provider.
+    Return execution counts, reuse/replacement details and the late-result probe.
+    """
     adapter = GoogleADKAdapter()
     sid = adapter.session_id
     policy = PlanPolicy(allow_probabilistic_recomputation=True)
@@ -95,15 +108,19 @@ async def run_workflow(*, live: bool = False, model: str = 'gemini-2.5-flash') -
         counted = CountingModel(task=name, delegate=delegate, counts=counts, started=late_started if name == 'late' else None)
         agents[name] = LlmAgent(name=name, model=counted, instruction=PROMPTS[name],
                                 generate_content_config=types.GenerateContentConfig(max_output_tokens=256))
+    # Include prompt and model configuration in the host's versioned context.
     versions = {'status': 'v1', 'history': 'v1', 'model-config': f'{model if live else "mock"}:max256',
                 **{f'prompt-{name}': sha256(prompt.encode()).hexdigest() for name, prompt in PROMPTS.items()}}
     for name, version in versions.items(): adapter.register_resource(name, version)
+    # Version accessible session state independently of the source resources.
     adapter.register_session_state('eligibility', 's1', {'status': 'active'})
     adapter.register_session_state('credit', 's1', {'history': 'good'})
     adapter.register_session_state('recommendation', 's1', {})
     adapter.register_session_state('late', 's1', {'status': 'inactive'})
     state_versions = {'eligibility': 's1', 'credit': 's1', 'recommendation': 's1', 'late': 's1'}
 
+    # Capture source versions and session state; declarations name both the
+    # actual source inputs and the agent's versioned session snapshot.
     async def assessment(name: str, status: str, history: str, *, plan_policy: PlanPolicy = PlanPolicy()):
         prompt = f'prompt-{name}'
         accessible = {key: versions[key] for key in ('status', 'history', 'model-config', prompt)}
@@ -129,6 +146,7 @@ async def run_workflow(*, live: bool = False, model: str = 'gemini-2.5-flash') -
             session_state_version=state_versions['recommendation'], artifacts=artifacts,
             execution=ExecutionKind.PROBABILISTIC_REASONING, input_builder=make_input, output_encoder=output, policy=plan_policy)
 
+    # Independent initial assessments can overlap; the host owns scheduling.
     eligibility, credit = await asyncio.gather(assessment('eligibility', 'active', 'good'), assessment('credit', 'active', 'good'))
     recommend = await recommendation(eligibility, credit)
     approval = adapter.record_historical(sid, agent='approval', versions={}, artifacts=(('recommendation', recommend.artifact),),
@@ -146,9 +164,11 @@ async def run_workflow(*, live: bool = False, model: str = 'gemini-2.5-flash') -
     names = ('eligibility', 'credit', 'recommendation', 'approval', 'funding')
     def actions(plan: Any) -> dict[str, str]:
         return {name: next(s.action.value for s in plan.steps if s.computation == adapter.computation_id(name)) for name in names}
+    # Default policy blocks stale probabilistic work; explicit policy can permit it.
     default, permitted = actions(adapter.plan(sid)), actions(adapter.plan(sid, policy=policy))
     expected = {'eligibility': 'recompute', 'credit': 'reuse', 'recommendation': 'recompute', 'approval': 'revalidate', 'funding': 'escalate'}
     if permitted != expected or default['eligibility'] != 'block': raise RuntimeError('unexpected plan; host holds')
+    # Reuse validates ownership/currentness; only affected work is run again.
     adapter.reuse(sid, agent='credit', artifact=credit.artifact, policy=policy)
     old_eligibility, old_recommend = eligibility, recommend
     eligibility = await assessment('eligibility', 'inactive', 'good', plan_policy=policy)
@@ -158,6 +178,7 @@ async def run_workflow(*, live: bool = False, model: str = 'gemini-2.5-flash') -
     def late_input(context: Any, invocation: Any) -> str:
         for key in late_versions: context.resource(adapter.resource_id(key))
         return json.dumps({'status': 'inactive'})
+    # The pending run must fail publication if its captured input changes.
     late_task = asyncio.create_task(adapter.run_agent(sid, agent='late', adk_agent=agents['late'], versions=late_versions,
         session_state_version='s1', execution=ExecutionKind.PROBABILISTIC_REASONING, input_builder=late_input, output_encoder=output))
     await asyncio.wait_for(late_started.wait(), 10)
@@ -186,6 +207,7 @@ async def run_workflow(*, live: bool = False, model: str = 'gemini-2.5-flash') -
 
 
 def main() -> None:
+    """Parse mock/live options and print the synthetic workflow report."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--live', action='store_true', help='opt in to at most six model calls')
     parser.add_argument('--model', default='gemini-2.5-flash')

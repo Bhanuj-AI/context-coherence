@@ -1,4 +1,12 @@
-"""Run a selective workflow and reject an in-flight stale result; no optional deps."""
+"""Selective recomputation and rejection of a late result.
+
+Run from the checkout root: python examples/quickstart.py
+Requires the base Co2 SDK. No optional framework or network access is needed.
+The host registers two synthetic input versions, publishes independent outputs,
+changes status, and follows the resulting plan. The JSON reports two eligibility
+and recommendation executions, one credit execution, and late-result rejection.
+Co2 tracks versions and plans; this script owns input bytes and runs the work.
+"""
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
@@ -13,6 +21,11 @@ from co2 import (
 
 
 def demonstrate() -> dict[str, object]:
+    """Run selective recomputation and a synchronized late-publication check.
+
+    Return execution counts, planned actions, reuse and rejection as a JSON-ready
+    dictionary. Source values and version labels are synthetic and host-owned.
+    """
     counts = {"eligibility": 0, "credit": 0, "recommendation": 0}
     # Resource bytes remain host-owned and must match the registered versions.
     values = {"status": b"active", "credit-history": b"good"}
@@ -20,7 +33,11 @@ def demonstrate() -> dict[str, object]:
         core.register_resource("status", "active-v1")
         core.register_resource("credit-history", "good-v1")
 
+        # One invocation captures both accessible inputs. Each output contract below
+        # identifies the complete subset its synthetic producer actually uses.
         def assess(names: tuple[str, ...]) -> dict[str, str]:
+            # Reserve one attempt and a distinct artifact identity per output.
+            # These identities belong to this authority and are single-use.
             reservations = core.new_identities([IdentityKind.ATTEMPT] + [IdentityKind.ARTIFACT] * len(names))
             attempt = reservations[0].value
             core.begin(attempt, "assess", resources=["status", "credit-history"],
@@ -33,8 +50,11 @@ def demonstrate() -> dict[str, object]:
                 # Trusted developer assertion: each synthetic calculation uses just this input.
                 outputs.append(OutputSubmission(name, reservation.value, values[source],
                     Declaration(DeclarationSource.DEVELOPER, (ResourceRef(source),))))
+            # Publish all requested outputs together, then index their immutable IDs.
+            # A changed captured input makes the entire completion fail.
             return {r.artifact.output: r.artifact.id for r in core.complete_outputs(attempt, outputs)}
 
+        # The recommendation depends on artifact identities, not just their bytes.
         def recommend(inputs: dict[str, str]) -> str:
             attempt, artifact = core.new_identities([IdentityKind.ATTEMPT, IdentityKind.ARTIFACT])
             core.begin(attempt.value, "recommend", artifacts=list(inputs.values()),
@@ -44,22 +64,29 @@ def demonstrate() -> dict[str, object]:
             core.complete(attempt.value, artifact.value, result)
             return artifact.value
 
+        # Build the initial graph: two independent findings feed one recommendation.
         assessments = assess(("eligibility", "credit"))
         recommend(assessments)
         credit = assessments["credit"]
         core.register_resource("status", "inactive-v2")
         values["status"] = b"inactive"
+        # A plan describes dispositions; the host chooses and executes replacements.
         plan = core.plan_actions()
         actions = {f"{s.computation}/{s.output}": s.action.value for s in plan.steps}
+        # Status changed; credit retained only credit-history and remains reusable.
         assert next(s.action for s in plan.steps if s.artifact == credit) is PlanAction.REUSE
         stale = next(s for s in plan.steps if s.computation == "recommend")
         assert core.explain_artifact(stale.artifact).causes
+        # Explicitly run the affected assessment and its dependent recommendation.
+        # Keep the original credit ID so the new recommendation consumes it.
         assessments.update(assess(("eligibility",)))
         replacement = recommend(assessments)
         assert core.record(replacement).artifact.value == b"inactive|good"
         assert assessments["credit"] == credit
         assert all(s.action is PlanAction.REUSE for s in core.plan_actions().steps)
 
+        # Hold a separate attempt in flight while the host changes its input.
+        # Completion must reject the captured, now-stale snapshot atomically.
         started, finish = Event(), Event()
         attempt, artifact = core.new_identities([IdentityKind.ATTEMPT, IdentityKind.ARTIFACT])
 
@@ -85,6 +112,7 @@ def demonstrate() -> dict[str, object]:
                 finish.set()
             rejected = future.result(timeout=5)
         assert rejected
+        # A failed completion must leave no partially published late artifact.
         try:
             core.record(artifact.value)
         except UnknownArtifactError:

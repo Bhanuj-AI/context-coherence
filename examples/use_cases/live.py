@@ -1,4 +1,11 @@
-"""Run bounded, synthetic live use cases. No tools or external actions are enabled."""
+"""Run an explicitly opted-in live model use-case experiment.
+
+Run: python examples/use_cases/live.py loan-assessment --live with credentials
+and the optional dependencies required by that scenario's backend. Unlike run.py,
+this sends synthetic prompts to an external provider and may incur charges. It
+limits calls and enables no tools or external actions. Reported timings and token
+usage describe this run, not a quality, equivalence, or cost guarantee.
+"""
 
 from __future__ import annotations
 
@@ -29,6 +36,7 @@ SYSTEM = (
     "You are a synthetic scenario analyst. Given the task and synthetic information, "
     "return a concise assessment in plain text. Do not suggest or execute real actions."
 )
+# Each scenario selects its framework; live execution contacts its provider.
 BACKENDS = {
     "loan-assessment": "openai-agents",
     "coding-agents": "openai-agents",
@@ -38,7 +46,9 @@ BACKENDS = {
 }
 
 
+# This wrapper counts requests and usage; it does not grant external tools.
 class Provider:
+    """Run bounded live requests using the backend selected by a synthetic scenario."""
     def __init__(self, framework: str, model: str):
         self.framework, self.model = framework, model
         self.calls = 0
@@ -160,8 +170,15 @@ class Provider:
 
 
 async def run(slug: str, model: str) -> dict:
+    """Execute one live synthetic scenario with host-controlled Co2 planning.
+
+    The provider sees synthetic prompts; the report includes request counts,
+    usage when available, dispositions, and late-publication outcome.
+    """
     scenario, framework = SCENARIOS[slug], BACKENDS[slug]
+    # A real provider is selected only from this explicit live-only entry point.
     provider = Provider(framework, model)
+    # This policy permits a plan for stale reasoning; the host runs the work.
     policy = PlanPolicy(allow_probabilistic_recomputation=True)
     values = dict(zip(scenario.inputs, scenario.initial, strict=True))
     try:
@@ -171,6 +188,8 @@ async def run(slug: str, model: str) -> dict:
                 "langgraph": "langgraph",
                 "claude-agents": "claude-agent-sdk",
             }[framework]
+            # Provider, model and prompt configuration affect the output and
+            # are versioned as a dependency alongside the synthetic source data.
             config_hash = sha256(
                 json.dumps(
                     {
@@ -191,6 +210,8 @@ async def run(slug: str, model: str) -> dict:
             for name in scenario.inputs:
                 core.register_resource(name, "v1")
 
+            # Capture the full accessible snapshot; declare the actual source
+            # and worker configuration that this synthetic prompt uses.
             async def assess(index: int) -> str:
                 attempt, artifact = core.new_identities(
                     [IdentityKind.ATTEMPT, IdentityKind.ARTIFACT]
@@ -215,6 +236,7 @@ async def run(slug: str, model: str) -> dict:
                 )
                 return core.complete_outputs(attempt.value, [item])[0].artifact.id
 
+            # The aggregate depends on every finding artifact plus configuration.
             async def aggregate(artifacts: list[str]) -> str:
                 attempt, artifact = core.new_identities(
                     [IdentityKind.ATTEMPT, IdentityKind.ARTIFACT]
@@ -259,6 +281,7 @@ async def run(slug: str, model: str) -> dict:
                     return True
                 return False
 
+            # Force an update after the attempt starts and before publication.
             pending = asyncio.create_task(late())
             try:
                 await started.wait()
@@ -282,6 +305,7 @@ async def run(slug: str, model: str) -> dict:
                 or planned[scenario.output] != "recompute"
             ):
                 raise RuntimeError("unexpected reuse or downstream plan")
+            # After validating the plan, rerun affected work and reuse others.
             artifacts[0] = await assess(0)
             current = await aggregate(artifacts)
             return {
@@ -311,6 +335,7 @@ async def run(slug: str, model: str) -> dict:
 
 
 def main() -> None:
+    """Require explicit live mode and credentials before running a scenario."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scenario", choices=BACKENDS)
     parser.add_argument("--live", action="store_true", required=True)

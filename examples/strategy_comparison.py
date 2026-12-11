@@ -1,8 +1,12 @@
 """Compare dependency assurance using the same synthetic lending inputs.
 
-Requires context-coherence==0.1.0. The scoped case additionally requires a
-native build with the expression-provider feature; the base PyPI wheel does
-not contain that provider. No model, financial action, or network call is used.
+Run: python examples/strategy_comparison.py all (base Co2 SDK).
+Each case captures status and credit history, publishes two synthetic outputs,
+then changes status. JSON identifies each output's assurance, retained resources,
+and planned disposition. Among these cases, only the trusted declaration preserves credit.
+Run the optional scoped-runtime case with a native expression-provider build.
+No model, financial operation, or network request is made. A declaration is a
+host completeness assertion, not proof that arbitrary code used only those inputs.
 """
 
 from __future__ import annotations
@@ -30,6 +34,8 @@ DATA_INPUTS = (STATUS, CREDIT)
 
 def ordinary(case: str) -> dict:
     """Publish two deterministic outputs, then change status after publication."""
+    # Several cases use the same public strategy but produce different assurance
+    # depending on who declared dependencies and which reads were observed.
     strategy = {
         "invocation": DependencyStrategy.INVOCATION_LEVEL,
         "developer": DependencyStrategy.EXPLICIT_STRUCTURED,
@@ -41,6 +47,7 @@ def ordinary(case: str) -> dict:
     with Coherence() as core:
         for resource in DATA_INPUTS:
             core.register_resource(resource, "v1")
+        # begin captures the full accessible input snapshot for publication.
         core.begin(
             "assessment-1",
             "assessment",
@@ -56,11 +63,14 @@ def ordinary(case: str) -> dict:
             DeclarationSource.LLM if case == "model" else DeclarationSource.DEVELOPER
         )
 
+        # Only developer-sourced declarations can narrow captured dependencies;
+        # model-sourced or absent declarations conservatively retain the snapshot.
         def declaration(resource: str) -> Declaration | None:
             if case in ("invocation", "missing", "ordinary-runtime"):
                 return None
             return Declaration(source, (ResourceRef(resource),))
 
+        # Atomic completion records each output and its selected provenance.
         records = core.complete_outputs(
             "assessment-1",
             [
@@ -70,8 +80,10 @@ def ordinary(case: str) -> dict:
                 OutputSubmission("credit", "credit-1", b"7", declaration(CREDIT)),
             ],
         )
+        # Update after publication so the plan tests later invalidation.
         core.register_resource(STATUS, "v2")
         steps = {step.output: step for step in core.plan_actions().steps}
+        # Verify provenance, not just the requested strategy or final action.
         expected = {
             "invocation": (
                 DependencyAssurance.INVOCATION_LEVEL,
@@ -104,6 +116,8 @@ def ordinary(case: str) -> dict:
             )
         if steps["eligibility"].action is not PlanAction.RECOMPUTE:
             raise RuntimeError("Changed status must invalidate eligibility")
+        # The observed-omission case invalidates credit too: the invocation
+        # observed status but that output declaration excluded the observed read.
         credit_action = (
             PlanAction.REUSE if case == "developer" else PlanAction.RECOMPUTE
         )
@@ -134,6 +148,8 @@ def scoped() -> dict:
     from co2.runtime import ProviderAuthority, ResourceSnapshot # type: ignore
 
     with Coherence() as core:
+        # Enrollment is a trust decision by the authority owner, not a property
+        # that arbitrary Python observations can establish.
         admin = ProviderAuthority(core)
         provider = admin.enroll(
             expression_installation(),
@@ -143,6 +159,7 @@ def scoped() -> dict:
         )
         for resource in DATA_INPUTS:
             core.register_resource(resource, "v1")
+        # The source owner supplies bytes matching its registered v1 versions.
         inputs = [
             ResourceSnapshot(STATUS, "v1", b"1"),
             ResourceSnapshot(CREDIT, "v1", b"7"),
@@ -153,9 +170,13 @@ def scoped() -> dict:
             prepared = provider.prepare(
                 name, program, profile=PROFILE, resources=inputs
             )
+            # The provider executes; the authority validates and admits evidence.
             records[name] = admin.admit(prepared, provider.execute(prepared))
+        # Update after publication so the plan tests later invalidation.
         core.register_resource(STATUS, "v2")
         steps = {step.computation: step for step in core.plan_actions().steps}
+        # Admitted evidence supports selective retention; mandatory controls
+        # are recorded as dependencies even though they are not data inputs.
         if any(
             record.provenance.assurance
             is not DependencyAssurance.SCOPED_RUNTIME_ENFORCED

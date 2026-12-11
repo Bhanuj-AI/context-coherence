@@ -1,4 +1,11 @@
-"""Synthetic Co2/Claude Agent SDK routing. Default mocks the execution boundary."""
+"""Run a synthetic lending workflow through the Claude Agents adapter.
+
+Run: python examples/claude_agents_lending.py with the claude-agents extra.
+Default mode mocks the execution boundary; it does not exercise the real Claude
+SDK/CLI. --live explicitly requests bounded provider calls and credentials.
+The host compares plans, reuses credit, refreshes eligible work and probes a
+late result. Approval and funding are synthetic historical records only.
+"""
 from __future__ import annotations
 import argparse
 import asyncio
@@ -38,6 +45,7 @@ class DemoAdapter(ClaudeAgentsAdapter):
                 'num_turns':1,'total_cost_usd':0}
 
 def encode(text):
+    """Accept one strict decision object and encode it for artifact publication."""
     candidate=text.strip()
     # Accept exactly one JSON object, optionally inside a single JSON code fence.
     # Surrounding prose, duplicate keys and schema violations remain errors.
@@ -55,10 +63,19 @@ def encode(text):
     return json.dumps(value,sort_keys=True).encode()
 
 async def run_workflow(*,live=False,api_key=None,model='claude-haiku-4-5'):
+    """Run the synthetic adapter workflow in mock or explicitly opted-in live mode.
+
+    Return plan dispositions, execution counts, reuse/replacement and late-result
+    status. Mock mode replaces the SDK execution boundary rather than testing it.
+    """
     a=DemoAdapter(live=live,api_key=api_key);sid=a.session_id;policy=PlanPolicy(True)
     versions={'status':'v1','history':'v1'}
     for k,v in versions.items():a.register_resource(k,v)
+    # Configuration references join the trusted declaration so changing the
+    # agent instructions or model cannot silently preserve an old result.
     configs={k:ClaudeExecution(instructions=v,model=model) for k,v in PROMPTS.items()}
+    # Declare the source and configuration actually used by each assessment.
+    # The host remains responsible for declaration completeness.
     async def assess(name,status,plan_policy=PlanPolicy()):
         used=('status',) if name=='eligibility' else ('history',)
         def make(ctx,inv):
@@ -73,6 +90,7 @@ async def run_workflow(*,live=False,api_key=None,model='claude-haiku-4-5'):
             return json.dumps({'task':'recommendation',**{name:json.loads(ctx.artifact(art).value)['decision'] for name,art in artifacts}})
         return await a.run_agent(sid,agent='recommendation',config=configs['recommendation'],versions={},artifacts=artifacts,
             execution=ExecutionKind.PROBABILISTIC_REASONING,input_builder=make,output_encoder=encode,policy=plan_policy)
+    # Start independent assessments concurrently; the host owns this routing.
     initial=[asyncio.create_task(assess('eligibility','active')),asyncio.create_task(assess('credit','active'))]
     try:
         e,c=await asyncio.gather(*initial)
@@ -84,6 +102,7 @@ async def run_workflow(*,live=False,api_key=None,model='claude-haiku-4-5'):
     r=await recommend(e,c)
     approval=a.record_historical(sid,agent='approval',versions={},artifacts=(('recommendation',r.artifact),),execution=ExecutionKind.HUMAN_DECISION,value=b'synthetic past approval')
     a.record_historical(sid,agent='funding',versions={},artifacts=(('approval',approval.artifact),),execution=ExecutionKind.IRREVERSIBLE_OPERATION,value=b'synthetic past funding')
+    # Update the source token, compare policy outcomes, then route explicitly.
     a.register_resource('status','v2');versions['status']='v2'
     names=('eligibility','credit','recommendation','approval','funding')
     def actions(plan):return {n:next(s.action.value for s in plan.steps if s.computation==a.computation_id(n)) for n in names}
@@ -93,6 +112,7 @@ async def run_workflow(*,live=False,api_key=None,model='claude-haiku-4-5'):
     old_e,old_r=e,r
     e=await assess('eligibility','inactive',policy);r=await recommend(e,c,policy)
     main_counts=dict(a.counts)
+    # Delay one run to demonstrate rejection when its source changes in flight.
     late=asyncio.create_task(a.run_agent(sid,agent='late',config=configs['late'],versions={'status':'v2'},
         execution=ExecutionKind.PROBABILISTIC_REASONING,input_builder=lambda ctx,inv:json.dumps({'task':'late','status':'inactive'}),output_encoder=encode))
     await asyncio.wait_for(a.late_started.wait(),10)
@@ -110,6 +130,7 @@ async def run_workflow(*,live=False,api_key=None,model='claude-haiku-4-5'):
         'final_decisions':{n:json.loads(x.record.artifact.value)['decision'] for n,x in (('eligibility',e),('credit',c),('recommendation',r))}}
 
 def main():
+    """Parse mock/live options and print the synthetic workflow report."""
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--live',action='store_true');p.add_argument('--model',default='claude-haiku-4-5');p.add_argument('--env-file',default='.env');args=p.parse_args()
     if args.live:
         from dotenv import load_dotenv
