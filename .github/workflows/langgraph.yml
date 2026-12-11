@@ -19,11 +19,24 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        id: python
         with:
           python-version: ${{ matrix.python }}
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
         with:
           toolchain: '1.95.0'
+      - name: Restore Rust dependency cache
+        if: github.workflow == 'CI' && (github.event_name == 'push' || github.event_name == 'pull_request')
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          prefix-key: co2-rust-v1
+          key: langgraph-py${{ steps.python.outputs.python-version }}
+          workspaces: |
+            bindings/python -> target
+          cache-bin: 'false'
+          cache-workspace-crates: 'false'
+          cache-on-failure: 'false'
+          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
       - run: python -m venv .venv
       - run: .venv/bin/python -m pip install maturin==1.10.2 mypy==1.19.1
       - run: |
