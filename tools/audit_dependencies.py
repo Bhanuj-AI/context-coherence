@@ -104,7 +104,22 @@ def check_graph(metadata: Path, policy: Path, out: Path, checks: tuple[str, ...]
                "--config", str(policy), "--format", "json", "check", *checks]
     with out.open("w") as log:
         run = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT)
-    diagnostics = [json.loads(s) for s in out.read_text().splitlines() if s.startswith("{")]
+
+    report = out.read_text()
+
+    if run.returncode != 0:
+        print(
+            f"\nDependency audit failed: {out.stem} "
+            f"(exit code {run.returncode})",
+            flush=True,
+        )
+        print(report, flush=True)
+
+    diagnostics = [
+        json.loads(s)
+        for s in report.splitlines()
+        if s.startswith("{")
+    ]
     summary = [d["fields"] for d in diagnostics if d.get("type") == "summary"]
     if run.returncode == 0 and (len(summary) != 1 or set(summary[0]) != set(checks)):
         raise ValueError("successful exit without complete check summaries")

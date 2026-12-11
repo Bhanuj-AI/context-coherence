@@ -334,6 +334,8 @@ tests/lifecycle.rs
 tests/strategies.rs
 tools/audit_dependencies.py
 tools/build_release.py
+tools/cargo-deny-0.22.2.lock
+tools/cargo-deny-0.22.2.sha256
 tools/check_release.py
 tools/ci_changes.py
 tools/prepare_source.py

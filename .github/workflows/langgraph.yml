@@ -1,13 +1,19 @@
 name: LangGraph integration
 permissions:
   contents: read
-on: [workflow_call, workflow_dispatch]
+on:
+  workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: true
+  workflow_dispatch:
 jobs:
   integration:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python: ['3.11', '3.14']
+        python: ${{ fromJSON((inputs.full || github.event_name == 'workflow_dispatch') && '["3.11","3.14"]' || '["3.11"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
