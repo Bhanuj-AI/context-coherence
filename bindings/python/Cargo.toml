@@ -1,6 +1,6 @@
 [package]
 name = "co2-python"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.95"
 publish = false
@@ -12,12 +12,12 @@ name = "_native"
 crate-type = ["cdylib"]
 
 [dependencies]
-co2-core = { version = "=0.1.0", path = "../..", features = ["provider-admission"] }
+co2-core = { version = "=0.1.1", path = "../..", features = ["provider-admission"] }
 pyo3 = "=0.29.0"
-co2-provider-spi = { version = "=0.1.0", path = "../../crates/provider-spi" }
-co2-provider-host = { version = "=0.1.0", path = "../../crates/provider-host" }
-co2-wasmtime-reference-provider = { version = "=0.1.0", path = "../../providers/wasmtime", optional = true }
-co2-bounded-expression-provider = { version = "=0.1.0", path = "../../providers/bounded-expression", optional = true }
+co2-provider-spi = { version = "=0.1.1", path = "../../crates/provider-spi" }
+co2-provider-host = { version = "=0.1.1", path = "../../crates/provider-host" }
+co2-wasmtime-reference-provider = { version = "=0.1.1", path = "../../providers/wasmtime", optional = true }
+co2-bounded-expression-provider = { version = "=0.1.1", path = "../../providers/bounded-expression", optional = true }
 
 [features]
 persistence = ["co2-core/persistence-sqlite"]

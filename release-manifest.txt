@@ -236,6 +236,7 @@ docs/use-cases/evolving-evidence.md
 docs/use-cases/incident-investigation.md
 docs/use-cases/loan-assessment.md
 docs/use-cases/supply-chain.md
+examples/README.md
 examples/claude_agents_lending.py
 examples/durable_restart.py
 examples/durable_restart.rs

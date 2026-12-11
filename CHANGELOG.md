@@ -2,6 +2,12 @@
 
 [06 — Reference](docs/reference.md) · [Explore documentation](docs/README.md)
 
+## 0.1.1
+
+- Add public Python SDK and provider API docstrings explaining dependency assurance, planning, lifecycle and host responsibilities.
+- Expand comments, setup guidance and expected outcomes across synthetic examples and framework integrations.
+- Align package, native crate and release tooling versions for the next patch release. Runtime behavior and provider SPI 1.0 are unchanged.
+
 ## 0.1.0
 
 - Provide the authoritative Rust coherence core, typed Python SDK, optional agent-framework integrations and two reviewed native reference providers.

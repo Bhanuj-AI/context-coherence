@@ -1,8 +1,12 @@
-# Read 0.1.0 Release Notes
+# Read 0.1.1 Release Notes
 
 [06 — Reference](reference.md) · [Explore documentation](README.md)
 
-**Co2 0.1.0** introduces the `context-coherence` Python distribution. Install it with `python -m pip install context-coherence` and import `co2`. The public base package provides in-memory coherence with optional framework dependencies.
+**Co2 0.1.1** is a documentation-focused patch. It expands SDK and provider docstrings, explains executable examples and updates release versions; computation behavior and provider SPI 1.0 are unchanged.
+
+## Previous Release: 0.1.0
+
+**Co2 0.1.0** introduced the `context-coherence` Python distribution. Install it with `python -m pip install context-coherence` and import `co2`. The public base package provides in-memory coherence with optional framework dependencies.
 
 ## Use Existing Capabilities
 

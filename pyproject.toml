@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "context-coherence"
-version = "0.1.0"
+version = "0.1.1"
 description = "Dependency-aware context validity and selective recomputation for AI agents and long-running computational workflows."
 authors = [
     { name = "Bhanuj.AI", email = "contact@bhanuj.ai" }

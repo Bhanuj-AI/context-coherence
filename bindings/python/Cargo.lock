@@ -47,14 +47,14 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "co2-bounded-expression-provider"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "co2-provider-spi",
 ]
 
 [[package]]
 name = "co2-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "libc",
  "rusqlite",
@@ -64,7 +64,7 @@ dependencies = [
 
 [[package]]
 name = "co2-provider-host"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "co2-core",
  "co2-provider-spi",
@@ -72,11 +72,11 @@ dependencies = [
 
 [[package]]
 name = "co2-provider-spi"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "co2-python"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "co2-bounded-expression-provider",
  "co2-core",
@@ -88,7 +88,7 @@ dependencies = [
 
 [[package]]
 name = "co2-wasmtime-reference-provider"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "co2-provider-spi",
  "pyo3",

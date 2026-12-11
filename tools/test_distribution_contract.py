@@ -14,7 +14,7 @@ import zipfile
 from tools.check_release import audit, check_path
 
 
-def candidate(directory: Path, *, version: str = "0.1.0", variant: str = "base") -> Path:
+def candidate(directory: Path, *, version: str = "0.1.1", variant: str = "base") -> Path:
     prefix = "context_coherence-" + version + ".dist-info/"
     contents = {
         prefix + "METADATA": ("Metadata-Version: 2.4\nName: context-coherence\nVersion: " + version + "\n").encode(),
@@ -43,7 +43,7 @@ class DistributionContracts(unittest.TestCase):
 
     def test_valid_local_version_and_provenance_binding(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            path = candidate(Path(directory), version="0.1.0+native.persistence", variant="persistence")
+            path = candidate(Path(directory), version="0.1.1+native.persistence", variant="persistence")
             self.assertEqual(audit(path, []), 4)
             data = json.loads(path.with_suffix(".build.json").read_text());data["artifact_sha256"] = "0" * 64
             path.with_suffix(".build.json").write_text(json.dumps(data))

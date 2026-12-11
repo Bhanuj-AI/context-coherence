@@ -17,10 +17,10 @@ python -m pip install context-coherence
 To pin this release:
 
 ```sh
-python -m pip install 'context-coherence==0.1.0'
+python -m pip install 'context-coherence==0.1.1'
 ```
 
-Use standard GIL-enabled CPython **3.11–3.14**. Version `0.1.0` provides native wheels for:
+Use standard GIL-enabled CPython **3.11–3.14**. Version `0.1.1` provides native wheels for:
 
 | Platform | Architecture | Wheel compatibility |
 | --- | --- | --- |
@@ -113,7 +113,7 @@ The `llm-example` extra supports the optional synthetic comparison harness. Inst
 
 ## Understand the base package
 
-The public `0.1.0` base wheel includes in-memory coherence, resource/version tracking, immutable artifact provenance, selective invalidation, execution-aware planning, lifecycle controls and the typed SDK.
+The public `0.1.1` base wheel includes in-memory coherence, resource/version tracking, immutable artifact provenance, selective invalidation, execution-aware planning, lifecycle controls and the typed SDK.
 
 SQLite durability and native runtime-enforcement providers require explicit feature builds with distinct private `+native.*` versions. They are not enabled by Python extras and are not included in the base wheel. Co2 owns neither sandbox infrastructure nor provider execution environments.
 
