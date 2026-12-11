@@ -17,6 +17,10 @@ ExecutionEvidence = _native.NativeVerifiedExecution
 
 @dataclass(frozen=True, slots=True)
 class ResourceSnapshot:
+    """Host-supplied resource version and immutable value bytes for a provider execution.
+
+    The host is responsible for ensuring the bytes match the reported version.
+    """
     resource: str
     version: str
     value: bytes
@@ -30,18 +34,33 @@ class ProviderAuthority:
 
     def enroll(self, installation: ProviderInstallation, provider: str, *,
                configuration_version: str, profiles: Sequence[str]) -> EnrolledProvider:
+        """Enroll an installed native provider and approved profiles as an authority owner.
+
+        Enrollment is a trust decision; it does not isolate or authenticate Python host code.
+        """
         return EnrolledProvider(self._native.enroll(installation, provider, configuration_version, list(profiles)))
 
     def provider(self, provider: str) -> EnrolledProvider:
+        """Return an already enrolled provider handle for this authority."""
         return EnrolledProvider(self._native.provider(provider))
 
     def revoke(self, provider: str) -> None:
+        """Revoke the named provider through the authority-owner facade."""
         self._native.revoke(provider)
 
     def admit(self, prepared: PreparedExecution, evidence: ExecutionEvidence) -> ComputationRecord:
+        """Validate bound execution evidence and atomically publish the resulting record.
+
+        Admission checks the captured snapshot; executing a provider alone does not
+        publish an artifact. Never substitute independently supplied output bytes.
+        """
         return _record(self._native.admit(prepared, evidence))
 
 class EnrolledProvider:
+    """Host-facing handle for an enrolled reviewed provider.
+
+    The host configures and invokes work; the authority separately admits evidence.
+    """
     def __init__(self, native: _native.NativeEnrolledProvider) -> None:
         if not isinstance(native, _native.NativeEnrolledProvider):
             raise TypeError('obtain provider through authority enrollment')
@@ -49,6 +68,7 @@ class EnrolledProvider:
 
     def configure(self, computation: str, workload: bytes, *, profile: str,
                   resources: Sequence[str] = (), artifacts: Sequence[str] = ()) -> None:
+        """Report the intended workload, profile, and input mapping before consulting a plan."""
         if not isinstance(workload, bytes):
             raise TypeError('workload must be bytes')
         self._native.configure(computation, workload, profile, list(resources), list(artifacts))
@@ -57,6 +77,11 @@ class EnrolledProvider:
                 resources: Sequence[ResourceSnapshot] = (), artifacts: Sequence[str] = (),
                 attempt: str | None = None, execution: str | None = None,
                 artifact: str | None = None) -> PreparedExecution:
+        """Capture the workload, profile, input snapshots, and identities for an execution.
+
+        Missing attempt, execution, and artifact identities are allocated by the
+        authority. Co2 does not fetch or lock external source bytes.
+        """
         if not isinstance(workload, bytes):
             raise TypeError('workload must be bytes')
         snapshots = []
@@ -82,6 +107,7 @@ class EnrolledProvider:
 
 
     def execute(self, prepared: PreparedExecution) -> ExecutionEvidence:
+        """Run a prepared workload and return native evidence; publication requires admission."""
         return self._native.execute(prepared)
 
 def available_provider_implementations() -> tuple[str, ...]:

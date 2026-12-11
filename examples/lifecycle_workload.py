@@ -1,6 +1,9 @@
-"""Lifecycle validation, deterministic native provider; no model/network calls.
+"""Measure lifecycle behavior using a deterministic native provider.
 
-Run both configurations in separate processes so RSS high-water marks are comparable.
+Run a small trial: python examples/lifecycle_workload.py --attempts 128 --interval 32. Requires an expression-provider native build. Two separate
+child processes compare bounded retention with unmanaged retention, reporting
+logical state, process RSS, timings and replay rejections. RSS includes the
+whole process and is not allocator-exact Core memory. No network calls occur.
 """
 from __future__ import annotations
 import argparse
@@ -34,6 +37,12 @@ def rss():
 
 
 def trial(attempts: int, enabled: bool, interval: int):
+    # Retention and collection bound logical state; they do not guarantee RSS.
+    """Execute and measure one retention configuration in the current process.
+
+    ``attempts`` controls provider runs and ``interval`` controls collection.
+    Return logical state, whole-process RSS samples, timings, and replay checks.
+    """
     config = (replace(LifecycleConfig.bounded(), max_records=interval+4, max_attempts=interval+4, max_provider_runs=interval+4)
               if enabled else LifecycleConfig(managed_identities=True))
     core = Coherence(config)
@@ -48,7 +57,9 @@ def trial(attempts: int, enabled: bool, interval: int):
     first = None
     first_record = None
     first_evidence = None
+    # Each run is actually executed and admitted; this is not a simulated counter.
     for i in range(attempts):
+        # Periodic source updates must invalidate the currently published output.
         if i % 97 == 0:
             source += 1
             core.register_resource('input', f'v{source}')
@@ -63,6 +74,7 @@ def trial(attempts: int, enabled: bool, interval: int):
         assert record.artifact.value == str(source+1).encode()
         if first is None:
             first, first_record, first_evidence = run, record, evidence
+        # Collect periodically, then check the newest admitted output is usable.
         if (i+1) % interval == 0 or i+1 == attempts:
             started = time.perf_counter()
             core.collect()
@@ -76,6 +88,7 @@ def trial(attempts: int, enabled: bool, interval: int):
     rejected = 0
     assert first is not None and first_record is not None
     # Real old native execution evidence and exact old attempt/artifact identities.
+    # Try replaying old evidence and identities after collection; all must fail.
     for action in (lambda: owner.admit(first, first_evidence),
                    lambda: core.begin(first.attempt, 'sum'),
                    lambda: core.complete(first.attempt, first_record.artifact.id, b'substitution')):

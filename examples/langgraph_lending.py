@@ -1,4 +1,11 @@
-"""Real LangGraph routing over synthetic host-owned work. No network or LLM calls."""
+"""Route a synthetic lending graph with the Co2 LangGraph adapter.
+
+Run: python examples/langgraph_lending.py after installing the langgraph extra.
+The graph executes independent assessments, publishes a recommendation, changes
+status and routes according to the Co2 plan. Expect eligibility/recommendation
+twice and credit once; no funding runs. LangGraph owns routing and Co2 owns its
+artifact validity records; graph checkpoints are not proof of Co2 validity.
+"""
 from __future__ import annotations
 
 from collections import Counter
@@ -97,6 +104,7 @@ def build_workflow(thread_id: str | None = None) -> LendingWorkflow:
     def credit(state: LendingState, config: RunnableConfig) -> dict[str, str]:
         return assessment(state, config, node="credit")
 
+    # Resolve both input artifacts in the scoped context before producing bytes.
     def recommendation(state: LendingState, config: RunnableConfig) -> dict[str, str]:
         inputs = (("eligibility", state["eligibility"]), ("credit", state["credit"]))
         def compute(context: Any, _invocation: Any) -> bytes:
@@ -122,15 +130,19 @@ def build_workflow(thread_id: str | None = None) -> LendingWorkflow:
             executions.extend((approval, funding))
         return {"approval": approval.artifact, "funding": funding.artifact}
 
+    # Update the Co2 resource token and the graph value together in this demo.
     def change_status(state: LendingState, config: RunnableConfig) -> dict[str, object]:
         count("status_change")
         adapter.register_resource("status", "v2")
         return {"status": "inactive", "versions": {**state["versions"], "status": "v2"}}
 
+    # Validate graph state against Co2 before using the plan to choose a route.
     def plan_route(state: LendingState, config: RunnableConfig) -> dict[str, object]:
         count("plan")
         adapter.validate_snapshot(state["session_id"], config, {"eligibility": state["eligibility"], "credit": state["credit"],
             "recommendation": state["recommendation"], "approval": state["approval"], "funding": state["funding"]})
+        # The snapshot check above catches graph/authority mismatches; planning
+        # reports a point-in-time disposition and does not reserve the inputs.
         plan = adapter.plan(state["session_id"], config)
         actions = {s.computation: s.action for s in plan.steps}
         names = ("eligibility", "credit", "recommendation", "approval", "funding")
@@ -166,10 +178,12 @@ def build_workflow(thread_id: str | None = None) -> LendingWorkflow:
         funding = actions[adapter.computation_id("funding")]
         return {"final_dispositions": {"approval": approval.value, "funding": funding.value}, "route": "hold"}
 
+    # This node is a guard: no route should replay irreversible funding.
     def forbidden_funding(state: LendingState, config: RunnableConfig) -> dict[str, str]:
         count("funding")
         raise AssertionError("irreversible funding must not be automatically replayed")
 
+    # LangGraph defines and runs the graph. Co2 never schedules these nodes.
     builder = StateGraph(LendingState)
     builder.add_node("eligibility", eligibility)
     builder.add_node("credit", credit)

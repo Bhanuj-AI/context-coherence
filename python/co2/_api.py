@@ -193,6 +193,7 @@ class Coherence:
         self.close()
 
     def authority_status(self) -> AuthorityStatus:
+        """Return readiness and any sources or providers awaiting recovery reconciliation."""
         value = self._native.authority_status()
         return AuthorityStatus(AuthorityReadiness(value["readiness"]), value["durable"], value["namespace"], value["boot"], tuple(value["pending_sources"]), tuple(value["pending_providers"]))
 
@@ -210,10 +211,15 @@ class Coherence:
         return HistoricalArtifact(_record(value["record"]) if value["record"] is not None else None, value["identity_fenced"])
 
     def historical_attempt(self, attempt: str) -> HistoricalAttempt:
+        """Inspect retained attempt state, including during recovery.
+
+        UNKNOWN_OR_COLLECTED does not prove that external work never ran.
+        """
         value = self._native.historical_attempt(attempt)
         return HistoricalAttempt(HistoricalAttemptState(value["state"]), tuple(value["retained_artifacts"]))
 
     def storage_statistics(self) -> StorageStatistics:
+        """Return durable storage measurements without requesting compaction."""
         return StorageStatistics(**self._native.storage_statistics(False))
 
     def compact(self) -> StorageStatistics:
@@ -238,6 +244,7 @@ class Coherence:
         return tuple(ReservedIdentity(kind, value) for kind, value in zip(requested, values, strict=True))
 
     def discard_identity(self, kind: IdentityKind, identity: str) -> None:
+        """Release an unused reservation of the specified kind; do not discard an identity in use."""
         if not isinstance(kind, IdentityKind): raise TypeError("kind must be IdentityKind")
         self._native.discard_identity(kind.value, identity)
 

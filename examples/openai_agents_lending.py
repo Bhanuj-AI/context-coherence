@@ -1,4 +1,11 @@
-"""OpenAI Agents SDK + Co2 synthetic lending; mock by default, no LangGraph."""
+"""Run a synthetic lending workflow through the OpenAI Agents adapter.
+
+Run: python examples/openai_agents_lending.py with the openai-agents extra.
+Default mock mode needs no credentials or network; --live explicitly opts into
+bounded provider requests and requires credentials. The host compares default
+and explicitly permitted probabilistic plans, reuses credit, refreshes eligible
+work and probes a late result. Historical approval/funding are records only.
+"""
 from __future__ import annotations
 
 import argparse
@@ -77,6 +84,7 @@ class CountingModel(Model):
         self.name, self.delegate, self.counts, self.started = name, delegate, counts, started
 
     async def get_response(self, *args: Any, **kwargs: Any) -> ModelResponse:
+        """Enforce the shared call limit and delegate the actual model request."""
         if sum(self.counts.values()) >= 6:
             raise RuntimeError("model call budget exhausted")
         self.counts[self.name] += 1
@@ -105,11 +113,14 @@ async def run_workflow(*, live: bool = False, model: str = "gpt-4.1-mini") -> di
     agents = {name: Agent(name=name, instructions=prompt, model=models[name], output_type=Decision,
                           model_settings=ModelSettings(max_tokens=256, store=False))
               for name, prompt in PROMPTS.items()}
+    # Prompts and model configuration affect results and are versioned inputs too.
     versions = {"status": "v1", "history": "v1", "model-config": f"{model if live else 'mock'}:max256",
                 **{f"prompt-{name}": sha256(prompt.encode()).hexdigest() for name, prompt in PROMPTS.items()}}
     for resource, version in versions.items():
         adapter.register_resource(resource, version)
 
+    # Accessible inputs are captured broadly; the trusted declaration must
+    # cover every input used by this particular agent, including configuration.
     async def assessment(name: str, status: str, history: str, *, phase_policy: PlanPolicy = PlanPolicy()):
         prompt = f"prompt-{name}"
         accessible = {key: versions[key] for key in ("status", "history", "model-config", prompt)}
@@ -124,6 +135,7 @@ async def run_workflow(*, live: bool = False, model: str = "gpt-4.1-mini") -> di
             declaration=Declaration(DeclarationSource.DEVELOPER, tuple(adapter.resource_ref(x) for x in used)),
             input_builder=make_input, output_encoder=lambda v: v.model_dump_json().encode(), policy=phase_policy)
 
+    # Record the recommendation as dependent on both upstream artifact IDs.
     async def recommend(eligibility: Any, credit: Any, *, phase_policy: PlanPolicy = PlanPolicy()):
         artifacts = (("eligibility", eligibility.artifact), ("credit", credit.artifact))
         def make_input(context: Any, invocation: Any) -> str:
@@ -149,11 +161,14 @@ async def run_workflow(*, live: bool = False, model: str = "gpt-4.1-mini") -> di
         names = ("eligibility", "credit", "recommendation", "approval", "funding")
         def actions(plan: Any) -> dict[str, str]:
             return {name: next(s.action.value for s in plan.steps if s.computation == adapter.computation_id(name)) for name in names}
+        # Default blocks stale probabilistic work; explicit policy may permit it.
+        # The application still decides whether to run the replacement.
         default = actions(adapter.plan(session))
         permitted = actions(adapter.plan(session, policy=policy))
         expected = {"eligibility": "recompute", "credit": "reuse", "recommendation": "recompute", "approval": "revalidate", "funding": "escalate"}
         if permitted != expected or default["eligibility"] != "block":
             raise RuntimeError("unexpected plan; host declines to run agents")
+        # Validate the credit record before reusing it; run only selected work.
         adapter.reuse(session, agent="credit", artifact=credit.artifact, policy=policy)
         old_eligibility, old_recommendation = eligibility, recommendation
         eligibility = await assessment("eligibility", "inactive", "good", phase_policy=policy)
@@ -166,6 +181,7 @@ async def run_workflow(*, live: bool = False, model: str = "gpt-4.1-mini") -> di
             for key in late_versions:
                 context.resource(adapter.resource_id(key))
             return json.dumps({"status": "inactive"})
+        # Keep one result in flight while status changes to exercise fencing.
         late_task = asyncio.create_task(adapter.run_agent(session, agent="late", sdk_agent=agents["late"],
             versions=late_versions, execution=ExecutionKind.PROBABILISTIC_REASONING,
             input_builder=late_input, output_encoder=lambda v: v.model_dump_json().encode()))
@@ -201,6 +217,7 @@ async def run_workflow(*, live: bool = False, model: str = "gpt-4.1-mini") -> di
 
 
 def main() -> None:
+    """Parse mock/live options and print the synthetic workflow report."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true", help="opt in to at most six model calls")
     parser.add_argument("--model", default="gpt-4.1-mini")

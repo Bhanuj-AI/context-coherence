@@ -132,28 +132,38 @@ class GoogleADKAdapter:
             raise UnsupportedRecoveryError("foreign session or recovery is unsupported")
 
     def computation_id(self, agent: str) -> str:
+        """Return the session-namespaced Co2 computation identifier for a agent."""
         if not isinstance(agent, str) or not agent: raise ValueError("agent must be nonempty")
         return f"{self._prefix}agent/{agent}"
 
     def resource_id(self, resource: str) -> str:
+        """Return the session-namespaced identifier for a host-owned resource."""
         if not isinstance(resource, str) or not resource or resource.startswith("@session/"):
             raise ValueError("resource must be nonempty and outside the reserved session namespace")
         return f"{self._prefix}resource/{resource}"
 
     def resource_ref(self, resource: str) -> ResourceRef:
+        """Create a declaration reference to the namespaced host resource."""
         return ResourceRef(self.resource_id(resource))
 
     def session_resource_id(self, agent: str) -> str:
+        """Return the namespaced resource identifier for an agent's accessible session state."""
         self.computation_id(agent)
         return f"{self._prefix}session-state/{agent}"
 
     def session_ref(self, agent: str) -> ResourceRef:
+        """Create a dependency reference to an agent's registered session state."""
         return ResourceRef(self.session_resource_id(agent))
 
     def register_resource(self, resource: str, version: str) -> VersionChange:
         return self._core.register_resource(self.resource_id(resource), version)
 
     def register_session_state(self, agent: str, version: str, state: Mapping[str, Any]) -> VersionChange:
+        """Register versioned JSON-compatible session state for subsequent agent runs.
+
+        Reusing a version with different content is rejected; the host owns the
+        correctness and completeness of the session snapshot.
+        """
         content = _state_bytes(state)
         with self._lock:
             if self._max_session_state_bytes is not None and len(content) > self._max_session_state_bytes: raise ADKIntegrationError("session state byte capacity exhausted")
@@ -167,6 +177,7 @@ class GoogleADKAdapter:
             return change
 
     def plan(self, session_id: str, *, policy: PlanPolicy = PlanPolicy()) -> Plan:
+        """Inspect current dispositions for this adapter session; the host chooses what to run."""
         self._check_session(session_id)
         return Plan(tuple(s for s in self._core.plan(policy).steps if s.computation.startswith(self._prefix + 'agent/')))
 
@@ -175,6 +186,7 @@ class GoogleADKAdapter:
                      if s.computation == self.computation_id(agent) and s.output == 'default'), None)
 
     def reuse(self, session_id: str, *, agent: str, artifact: str, policy: PlanPolicy = PlanPolicy()) -> ComputationRecord:
+        """Return a current agent artifact only when ownership, validity, and the plan permit reuse."""
         self._check_session(session_id)
         try:
             record, status = self._core.record(artifact), self._core.artifact_status(artifact)
@@ -331,6 +343,7 @@ class GoogleADKAdapter:
 
     def record_historical(self, session_id: str, *, agent: str, versions: Mapping[str, str],
                           execution: ExecutionKind, value: bytes, artifacts: Sequence[tuple[str, str]] = ()) -> ADKResult:
+        """Record host-supplied historical human/effect output; this does not perform or authorize the action."""
         if not isinstance(value, bytes): raise TypeError("historical value must be bytes")
         invocation, _ = self._prepare(session_id, agent, versions, artifacts, execution, DependencyStrategy.INVOCATION_LEVEL, PlanPolicy(), True)
         return self._finish(agent, invocation, value, None)

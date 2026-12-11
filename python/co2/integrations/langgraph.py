@@ -87,16 +87,19 @@ class LangGraphAdapter:
             raise UnsupportedRecoveryError("graph state or thread is not bound to this live Co2 session")
 
     def computation_id(self, node: str) -> str:
+        """Return the session-namespaced Co2 computation identifier for a node."""
         if not isinstance(node, str) or not node:
             raise ValueError("node must be a nonempty string")
         return f"{self._prefix}node/{node}"
 
     def resource_id(self, resource: str) -> str:
+        """Return the session-namespaced identifier for a host-owned resource."""
         if not isinstance(resource, str) or not resource:
             raise ValueError("resource must be a nonempty string")
         return f"{self._prefix}resource/{resource}"
 
     def resource_ref(self, resource: str) -> ResourceRef:
+        """Create a declaration reference to the namespaced host resource."""
         return ResourceRef(self.resource_id(resource))
 
     def register_resource(self, resource: str, version: str) -> VersionChange:
@@ -135,6 +138,7 @@ class LangGraphAdapter:
             self._owned_record(node, artifact)
 
     def plan(self, session_id: str, config: RunnableConfig, *, policy: PlanPolicy = PlanPolicy()) -> Plan:
+        """Inspect current dispositions for this adapter session; the host chooses what to run."""
         self._assert_binding(session_id, config)
         plan = self._core.plan(policy)
         return Plan(tuple(step for step in plan.steps if step.computation.startswith(self._prefix + "node/")))

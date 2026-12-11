@@ -4,6 +4,8 @@
 
 Use the base SDK for direct application code, an optional adapter for an existing agent framework, or reviewed native providers for bounded enforced dependencies. Every example uses synthetic inputs. Default framework/model examples use mocks; no tutorial performs an external financial operation.
 
+The runnable Python files include setup, expected results and comments explaining the host and Co2 responsibilities. Start with `quickstart.py`, then compare the strategy cases. In a checkout, see [`examples/README.md`](../examples/README.md) for prerequisites and a map of the examples.
+
 ## Build dependency-aware workflow
 
 **Problem:** status can change between an assessment and a recommendation. Without Co2, keeping both results can preserve stale reasoning; refreshing everything repeats independent credit work.
@@ -29,17 +31,21 @@ from co2 import (
 )
 
 with Coherence() as core:
+    # Register versions for all inputs this invocation can access.
     core.register_resource("status", "active-v1")
     core.register_resource("credit-history", "good-v1")
     core.begin("assessment-1", "assess", resources=["status", "credit-history"],
                strategy=DependencyStrategy.EXPLICIT_STRUCTURED,
                execution=ExecutionKind.DETERMINISTIC)
+    # Trusted declarations assert complete per-output dependencies.
+    # Co2 cannot discover host reads it was never told about.
     core.complete_outputs("assessment-1", [
         OutputSubmission("eligibility", "eligibility-1", b"active",
             Declaration(DeclarationSource.DEVELOPER, (ResourceRef("status"),))),
         OutputSubmission("credit", "credit-1", b"good",
             Declaration(DeclarationSource.DEVELOPER, (ResourceRef("credit-history"),))),
     ])
+    # Report a source change and inspect the plan; the host runs any work.
     core.register_resource("status", "inactive-v2")
     actions = {step.output: step.action for step in core.plan_actions().steps}
     assert actions == {"eligibility": PlanAction.RECOMPUTE, "credit": PlanAction.REUSE}

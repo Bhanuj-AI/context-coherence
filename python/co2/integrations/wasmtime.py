@@ -19,6 +19,7 @@ from co2._api import _record
 
 
 class WasmtimeProfile(str, Enum):
+    """Approved profiles for the bounded Wasmtime reference provider."""
     BROKER_I64_V2 = "co2-local-broker-i64/2"
     BROKER_I64_V2_TIGHT = "co2-local-broker-i64/2-tight"
 
@@ -51,14 +52,17 @@ class WasmtimeAuthority:
 
     def enroll(self, provider: str, *, configuration_version: str,
                profiles: Sequence[WasmtimeProfile] = (WasmtimeProfile.BROKER_I64_V2,)) -> WasmtimeProvider:
+        """Enroll the local reference provider with a version and approved profiles."""
         if not all(isinstance(p, WasmtimeProfile) for p in profiles):
             raise TypeError("profiles must be approved WasmtimeProfile values")
         return WasmtimeProvider(self._native.enroll(self._installation, provider, configuration_version, [p.value for p in profiles]))
 
     def provider(self, provider: str) -> WasmtimeProvider:
+        """Return a handle for an already enrolled Wasmtime provider."""
         return WasmtimeProvider(self._native.provider(provider))
 
     def revoke(self, provider: str) -> None:
+        """Revoke a previously enrolled provider through the authority-owner facade."""
         self._native.revoke(provider)
 
     def admit(self, prepared: PreparedExecution, evidence: ExecutionEvidence) -> ComputationRecord:

@@ -76,22 +76,26 @@ class OpenAIAgentsAdapter:
             raise SessionMismatchError("session does not belong to this live Co2 authority")
 
     def computation_id(self, agent: str) -> str:
+        """Return the session-namespaced Co2 computation identifier for a agent."""
         if not isinstance(agent, str) or not agent:
             raise ValueError("agent must be a nonempty string")
         return f"{self._prefix}agent/{agent}"
 
     def resource_id(self, resource: str) -> str:
+        """Return the session-namespaced identifier for a host-owned resource."""
         if not isinstance(resource, str) or not resource:
             raise ValueError("resource must be a nonempty string")
         return f"{self._prefix}resource/{resource}"
 
     def resource_ref(self, resource: str) -> ResourceRef:
+        """Create a declaration reference to the namespaced host resource."""
         return ResourceRef(self.resource_id(resource))
 
     def register_resource(self, resource: str, version: str) -> VersionChange:
         return self._core.register_resource(self.resource_id(resource), version)
 
     def plan(self, session_id: str, *, policy: PlanPolicy = PlanPolicy()) -> Plan:
+        """Inspect current dispositions for this adapter session; the host chooses what to run."""
         self._assert_session(session_id)
         full = self._core.plan(policy)
         return Plan(tuple(s for s in full.steps if s.computation.startswith(self._prefix + "agent/")))
@@ -102,6 +106,7 @@ class OpenAIAgentsAdapter:
 
     def reuse(self, session_id: str, *, agent: str, artifact: str,
               policy: PlanPolicy = PlanPolicy()) -> ComputationRecord:
+        """Return a current agent artifact only when ownership, validity, and the plan permit reuse."""
         self._assert_session(session_id)
         try:
             record = self._core.record(artifact)
@@ -190,6 +195,7 @@ class OpenAIAgentsAdapter:
     def record_historical(self, session_id: str, *, agent: str, versions: Mapping[str, str],
                           execution: ExecutionKind, value: bytes,
                           artifacts: Sequence[tuple[str, str]] = ()) -> AgentResult:
+        """Record host-supplied historical human/effect output; this does not perform or authorize the action."""
         if not isinstance(value, bytes):
             raise TypeError("historical value must be bytes")
         invocation = self._prepare(session_id, agent, versions, artifacts, execution,
