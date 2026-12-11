@@ -43,6 +43,8 @@ Keep the small-stack deep-chain and exponential explanation-budget tests. Use sy
 
 Require the final **`CI`** status check, which reports even when unrelated suites are skipped. Avoid requiring conditional matrix jobs. Individual suites remain manually runnable; manual CI and release candidates run all suites without filtering. Release qualification remains bound to its exact source commit, complete full-CI/native/platform/audit matrix and explicit approvals. Routine cancellation cannot cancel release or publication runs.
 
+Routine Rust and Python integration jobs restore dependency compilation caches. Only successful routine pushes to `main` save caches; pull requests restore without saving. Cache keys distinguish suites and resolved Python interpreter versions, in addition to Rust toolchain, platform and dependency inputs. Workspace crates, installed Cargo binaries, and failed builds are not saved by the cache action. Cache misses do not skip compilation or tests. Manual validation, release qualification and source/wheel artifact checks do not use this cache.
+
 ## Review Dependencies and Artifacts
 
 Keep exact native dependency locks and versioned provider contracts. Review any dependency update with its advisory/licence impact, minimum compiler compatibility and relevant regressions. Refresh attribution texts and the reviewed release manifest deliberately. Proposed wheel variants must have distinct full versions and matching native-feature evidence.

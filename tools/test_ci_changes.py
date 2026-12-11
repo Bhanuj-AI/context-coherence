@@ -319,6 +319,39 @@ class WorkflowBoundaries(unittest.TestCase):
                         "cargo test --locked --manifest-path providers/bounded-expression/Cargo.toml"):
             self.assertIn("      - run: " + command + "\n" + guard, sdk)
 
+    def test_rust_cache_is_pinned_and_limited_to_routine_ci(self) -> None:
+        directory = ROOT / ".github/workflows"
+        pin = "Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0"
+        guard = "        if: github.workflow == 'CI' && (github.event_name == 'push' || github.event_name == 'pull_request')"
+        save = "          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}"
+        for suite, name in WORKFLOWS.items():
+            workflow = (directory / name).read_text()
+            if suite == "artifacts":
+                self.assertNotIn("rust-cache@", workflow)
+                continue
+            with self.subTest(suite=suite):
+                self.assertEqual(workflow.count("rust-cache@"), 1)
+                self.assertIn(guard + "\n        uses: " + pin, workflow)
+                self.assertIn(save, workflow)
+                self.assertIn("          prefix-key: co2-rust-v1", workflow)
+                self.assertIn("          cache-bin: 'false'", workflow)
+                self.assertIn("          cache-workspace-crates: 'false'", workflow)
+                self.assertIn("          cache-on-failure: 'false'", workflow)
+                self.assertLess(workflow.index("uses: dtolnay/rust-toolchain@"), workflow.index(pin))
+                if suite == "core":
+                    self.assertIn("          key: core\n", workflow)
+                    self.assertIn("            . -> target\n", workflow)
+                else:
+                    key = name.removesuffix(".yml") + "-py${{ steps.python.outputs.python-version }}"
+                    self.assertIn("          key: " + key + "\n", workflow)
+                    self.assertIn("        id: python\n", workflow)
+                    self.assertIn("            bindings/python -> target\n", workflow)
+        sdk = (directory / "python-sdk.yml").read_text()
+        for workspace in (".", "crates/provider-host", "providers/bounded-expression"):
+            self.assertIn("            " + workspace + " -> target\n", sdk)
+        for name in ("release-candidate.yml", "release.yml", "release-artifacts.yml"):
+            self.assertNotIn("rust-cache@", (directory / name).read_text())
+
     def test_cancel_only_superseded_routine_events_not_release_or_publish(self) -> None:
         text = (ROOT / ".github/workflows/ci.yml").read_text()
         self.assertIn("github.workflow", text)
