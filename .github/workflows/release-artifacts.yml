@@ -1,7 +1,13 @@
 name: Release artifact checks
 permissions:
   contents: read
-on: [workflow_call, workflow_dispatch]
+on:
+  workflow_call:
+    inputs:
+      source_only:
+        type: boolean
+        default: false
+  workflow_dispatch:
 jobs:
   source-and-wheel:
     runs-on: ubuntu-latest
@@ -17,14 +23,20 @@ jobs:
           toolchain: '1.95.0'
       - run: python -m pip install --require-hashes -r requirements/build.txt
       - run: python -m unittest tools.test_release tools.test_distribution_contract tools.test_audit_dependencies tools.test_release_candidate tools.test_ci_changes -v
+      - name: Validate reviewed source distribution without compiling wheels
+        if: inputs.source_only
+        run: python tools/prepare_source.py --out "$RUNNER_TEMP/co2-source-check"
       - run: python tools/check_release.py --stage "$RUNNER_TEMP/co2-release"
+        if: ${{ !inputs.source_only }}
       - name: Build reviewed sources
+        if: ${{ !inputs.source_only }}
         working-directory: ${{ runner.temp }}/co2-release
         run: |
           maturin sdist --out "$RUNNER_TEMP/co2-artifacts"
           python tools/build_release.py --interpreter python --out "$RUNNER_TEMP/co2-artifacts"
           python tools/check_release.py --artifact "$RUNNER_TEMP"/co2-artifacts/*.tar.gz --artifact "$RUNNER_TEMP"/co2-artifacts/*.whl
       - name: Validate installed base wheel
+        if: ${{ !inputs.source_only }}
         run: |
           python -m pip install "$RUNNER_TEMP"/co2-artifacts/*.whl
           python -m pip check

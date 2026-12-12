@@ -125,6 +125,29 @@ class GitDiff(unittest.TestCase):
         head = self.commit({"docs/spacing and unicode é.md": "public"})
         plan = detect(self.root, {"before": self.base}, "push", head)
         self.assertEqual(plan["suites"], ["artifacts"]); self.assertFalse(plan["full"])
+        self.assertTrue(plan["source_only"])
+
+    def test_source_only_requires_markdown_and_no_other_changes(self) -> None:
+        for path in ["Cargo.lock", "docs/helper.py", "assets/logo.png", "tools/audit_dependencies.py",
+                     "THIRD_PARTY_NOTICES.md", ".github/workflows/release-artifacts.yml"]:
+            with self.subTest(path=path):
+                base = self.git("rev-parse", "HEAD")
+                head = self.commit({"README.md": path, path: "changed"})
+                self.assertFalse(detect(self.root, {"before": base}, "push", head)["source_only"])
+        plan = self.pyproject_plan(PYPROJECT.replace('description = "original"', 'description = "updated"'))
+        self.assertFalse(plan["source_only"])
+
+    def test_documentation_inventory_changes_must_match_same_diff(self) -> None:
+        base = self.commit({"release-manifest.txt": "README.md\nrelease-manifest.txt\n"})
+        head = self.commit({"docs/new.md": "public", "release-manifest.txt": "README.md\ndocs/new.md\nrelease-manifest.txt\n"})
+        self.assertTrue(detect(self.root, {"before": base}, "push", head)["source_only"])
+        invalid = self.commit({"docs/new.md": "updated", "release-manifest.txt": "README.md\ndocs/new.md\nrelease-manifest.txt\nsrc/lib.rs\n"})
+        self.assertFalse(detect(self.root, {"before": head}, "push", invalid)["source_only"])
+        deleted = self.commit({"docs/new.md": None, "release-manifest.txt": "README.md\nrelease-manifest.txt\n"})
+        self.assertFalse(detect(self.root, {"before": invalid}, "push", deleted)["source_only"])
+        deleted_from_valid = self.commit({"docs/new.md": "public", "release-manifest.txt": "README.md\ndocs/new.md\nrelease-manifest.txt\n"})
+        head = self.commit({"docs/new.md": None, "release-manifest.txt": "README.md\nrelease-manifest.txt\n"})
+        self.assertTrue(detect(self.root, {"before": deleted_from_valid}, "push", head)["source_only"])
 
     def pyproject_plan(self, content: str, other_files: dict[str, str] | None = None) -> dict:
         base = self.commit({"pyproject.toml": PYPROJECT})
@@ -224,6 +247,7 @@ class GitDiff(unittest.TestCase):
             with self.subTest(event=event):
                 plan = detect(self.root, event, "push", self.base)
                 self.assertTrue(plan["full"]); self.assertTrue(plan["full_matrix"])
+                self.assertFalse(plan["source_only"])
                 self.assertEqual(set(plan["suites"]), set(SUITES))
 
     def test_manual_and_release_calls_are_unfiltered_even_for_empty_diff(self) -> None:
@@ -231,6 +255,7 @@ class GitDiff(unittest.TestCase):
             with self.subTest(name=name, force=force):
                 plan = detect(self.root, {"before": self.base}, name, self.base, force)
                 self.assertTrue(plan["full"]); self.assertTrue(plan["full_matrix"])
+                self.assertFalse(plan["source_only"])
                 self.assertEqual(set(plan["suites"]), set(SUITES))
 
     def test_dirty_checkout_cannot_claim_the_committed_source_identity(self) -> None:
@@ -246,7 +271,7 @@ class GitDiff(unittest.TestCase):
 class RequiredStatus(unittest.TestCase):
     def needs(self, selected: set[str]) -> dict:
         outputs = {suite: str(suite in selected).lower() for suite in SUITES}
-        outputs.update(sha="a" * 40, full=str(selected == set(SUITES)).lower(), full_matrix="false")
+        outputs.update(sha="a" * 40, full=str(selected == set(SUITES)).lower(), full_matrix="false", source_only="false")
         return {"changes": {"result": "success", "outputs": outputs}, **{suite: {"result": "success" if suite in selected else "skipped"} for suite in SUITES}}
 
     def test_unaffected_skips_do_not_block_required_status(self) -> None:
@@ -275,6 +300,20 @@ class RequiredStatus(unittest.TestCase):
             with self.subTest(depth=depth), self.assertRaisesRegex(ValueError, "compatibility-matrix"):
                 check_needs(partial, "a" * 40)
 
+    def test_source_only_evidence_must_be_explicit_and_artifact_only(self) -> None:
+        data = self.needs({"artifacts"})
+        data["changes"]["outputs"]["source_only"] = "true"
+        check_needs(data, "a" * 40)
+        for selected in [set(), {"sdk", "artifacts"}, set(SUITES)]:
+            invalid = self.needs(selected)
+            invalid["changes"]["outputs"]["source_only"] = "true"
+            with self.subTest(selected=selected), self.assertRaisesRegex(ValueError, "source-only"):
+                check_needs(invalid, "a" * 40)
+        for value in (None, "unknown"):
+            data["changes"]["outputs"]["source_only"] = value
+            with self.assertRaisesRegex(ValueError, "source-only"):
+                check_needs(data, "a" * 40)
+
     def test_unselected_job_failure_is_never_hidden(self) -> None:
         data = self.needs({"artifacts"}); data["core"]["result"] = "failure"
         with self.assertRaises(ValueError): check_needs(data, "a" * 40)
@@ -293,12 +332,26 @@ class WorkflowBoundaries(unittest.TestCase):
         for name in WORKFLOWS.values():
             self.assertIn("uses: ./.github/workflows/" + name, text)
             workflow = (ROOT / ".github/workflows" / name).read_text()
-            if name in {"rust-core.yml", "release-artifacts.yml"}:
+            if name == "release-artifacts.yml":
+                self.assertIn("workflow_call:\n    inputs:\n      source_only:\n        type: boolean\n        default: false", workflow)
+                self.assertIn("workflow_dispatch:", workflow)
+            elif name == "rust-core.yml":
                 self.assertIn("on: [workflow_call, workflow_dispatch]", workflow)
             else:
                 self.assertIn("workflow_call:\n    inputs:\n      full:\n        type: boolean\n        default: true", workflow)
                 self.assertIn("workflow_dispatch:", workflow)
                 self.assertIn("full: ${{ needs.changes.outputs.full_matrix == 'true' }}", text)
+
+    def test_documentation_fast_path_preserves_full_artifact_job(self) -> None:
+        ci = (ROOT / ".github/workflows/ci.yml").read_text()
+        artifacts = (ROOT / ".github/workflows/release-artifacts.yml").read_text()
+        self.assertIn("source_only: ${{ needs.changes.outputs.source_only == 'true' }}", ci)
+        self.assertIn("  source-and-wheel:\n", artifacts)
+        self.assertIn("if: inputs.source_only\n        run: python tools/prepare_source.py", artifacts)
+        guard = "        if: ${{ !inputs.source_only }}"
+        for step in ('run: python tools/check_release.py --stage "$RUNNER_TEMP/co2-release"',
+                     "name: Build reviewed sources", "name: Validate installed base wheel"):
+            self.assertIn("      - " + step + "\n" + guard, artifacts)
 
     def test_compatibility_matrices_preserve_release_depth(self) -> None:
         prefix = "        python: ${{ fromJSON((inputs.full || github.event_name == 'workflow_dispatch') && "

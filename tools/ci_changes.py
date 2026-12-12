@@ -100,6 +100,32 @@ def descriptive_pyproject_change(root: Path, base: str, head: str) -> bool:
         return False
 
 
+DOCUMENTATION_ROOTS = {"README.md", "ARCHITECTURE.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md"}
+
+
+def documentation_path(path: str) -> bool:
+    parts = PurePosixPath(path).parts
+    return (
+        bool(parts) and not path.startswith("/") and ".." not in parts
+        and "\\" not in path
+        and (path in DOCUMENTATION_ROOTS or (path.startswith("docs/") and path.endswith(".md")))
+    )
+
+
+def source_only_change(root: Path, base: str, head: str, paths: list[str]) -> bool:
+    """Only reviewed Markdown changes may avoid the native wheel build."""
+    docs = set(paths) - {"release-manifest.txt"}
+    if not docs or not all(documentation_path(path) for path in docs):
+        return False
+    if "release-manifest.txt" not in paths:
+        return True
+    # Inventory changes may only add/remove documentation in this same diff.
+    def entries(revision: str) -> set[str]:
+        return {line.strip() for line in git(root, "show", revision + ":release-manifest.txt").splitlines()
+                if line.strip() and not line.startswith("#")}
+    return (entries(base) ^ entries(head)) <= docs
+
+
 def detect(root: Path, event: dict, name: str, sha: str, force_full: bool = False) -> dict:
     if not re.fullmatch(r"[a-f0-9]{40}", sha) or git(root, "rev-parse", "HEAD").strip() != sha:
         raise ValueError("CI checkout must match its exact source commit")
@@ -108,7 +134,7 @@ def detect(root: Path, event: dict, name: str, sha: str, force_full: bool = Fals
     except subprocess.CalledProcessError:
         raise ValueError("CI checkout must match its exact source commit") from None
     if force_full or name in {"workflow_dispatch", "workflow_call"}:
-        return {"sha": sha, "full": True, "full_matrix": True, "suites": list(SUITES), "reason": "unfiltered manual/release validation"}
+        return {"sha": sha, "full": True, "full_matrix": True, "source_only": False, "suites": list(SUITES), "reason": "unfiltered manual/release validation"}
     try:
         if name == "push":
             base, head = event["before"], sha
@@ -124,9 +150,10 @@ def detect(root: Path, event: dict, name: str, sha: str, force_full: bool = Fals
         paths = [path for path in git(root, "diff", "--no-renames", "--name-only", "-z", base, head, "--").split("\0") if path]
         descriptive = "pyproject.toml" in paths and descriptive_pyproject_change(root, base, head)
         selected = affected(paths, descriptive_pyproject=descriptive)
-        return {"sha": sha, "full": selected == set(SUITES), "full_matrix": False, "suites": [suite for suite in SUITES if suite in selected], "reason": "changed paths and transitive consumers"}
+        source_only = selected == {"artifacts"} and source_only_change(root, base, head, paths)
+        return {"sha": sha, "full": selected == set(SUITES), "full_matrix": False, "source_only": source_only, "suites": [suite for suite in SUITES if suite in selected], "reason": "changed paths and transitive consumers"}
     except (KeyError, TypeError, ValueError, subprocess.CalledProcessError):
-        return {"sha": sha, "full": True, "full_matrix": True, "suites": list(SUITES), "reason": "diff unavailable; conservative full validation"}
+        return {"sha": sha, "full": True, "full_matrix": True, "source_only": False, "suites": list(SUITES), "reason": "diff unavailable; conservative full validation"}
 
 
 def check_needs(needs: dict, sha: str) -> None:
@@ -145,6 +172,10 @@ def check_needs(needs: dict, sha: str) -> None:
         raise ValueError("inconsistent full-validation evidence")
     if outputs.get("full_matrix") not in {"true", "false"} or (outputs["full_matrix"] == "true" and outputs["full"] != "true"):
         raise ValueError("inconsistent compatibility-matrix evidence")
+    source_only = outputs.get("source_only")
+    if source_only not in {"true", "false"} or (source_only == "true" and (
+            outputs["full_matrix"] != "false" or {s for s in SUITES if outputs[s] == "true"} != {"artifacts"})):
+        raise ValueError("inconsistent source-only validation evidence")
 
 
 def main() -> None:
@@ -159,7 +190,8 @@ def main() -> None:
     plan = detect(Path.cwd(), event, os.environ["GITHUB_EVENT_NAME"], os.environ["GITHUB_SHA"], os.environ.get("CI_FULL") == "true")
     outputs = {suite: str(suite in plan["suites"]).lower() for suite in SUITES}
     outputs.update(sha=plan["sha"], full=str(plan["full"]).lower(),
-                   full_matrix=str(plan["full_matrix"]).lower())
+                   full_matrix=str(plan["full_matrix"]).lower(),
+                   source_only=str(plan["source_only"]).lower())
     with open(os.environ["GITHUB_OUTPUT"], "a") as target:
         target.write("".join(f"{key}={value}\n" for key, value in outputs.items()))
     print(json.dumps(plan, sort_keys=True))
