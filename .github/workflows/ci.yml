@@ -53,6 +53,7 @@ jobs:
     uses: ./.github/workflows/python-sdk.yml
     with:
       full: ${{ needs.changes.outputs.full_matrix == 'true' }}
+      core_selected: ${{ needs.changes.outputs.core == 'true' }}
   langgraph:
     needs: changes
     if: needs.changes.outputs.langgraph == 'true'

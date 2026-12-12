@@ -367,10 +367,29 @@ class WorkflowBoundaries(unittest.TestCase):
         sdk = (ROOT / ".github/workflows/python-sdk.yml").read_text()
         guard = "        if: inputs.full || github.event_name == 'workflow_dispatch' || matrix.python == '3.14'"
         for command in ("cargo fmt --check", "cargo fmt --manifest-path bindings/python/Cargo.toml --check",
-                        "cargo test --locked", "cargo test --locked --features provider-admission",
                         "cargo test --locked --manifest-path crates/provider-host/Cargo.toml",
                         "cargo test --locked --manifest-path providers/bounded-expression/Cargo.toml"):
             self.assertIn("      - run: " + command + "\n" + guard, sdk)
+
+    def test_native_test_consolidation_preserves_default_and_full_coverage(self) -> None:
+        directory = ROOT / ".github/workflows"
+        ci = (directory / "ci.yml").read_text()
+        core = (directory / "rust-core.yml").read_text()
+        sdk = (directory / "python-sdk.yml").read_text()
+        self.assertIn("      core_selected: ${{ needs.changes.outputs.core == 'true' }}", ci)
+        self.assertIn("      core_selected:\n        description:", sdk)
+        self.assertIn("        type: boolean\n        default: false\n  workflow_dispatch:", sdk)
+        self.assertIn("      - run: cargo test --locked\n      - run: cargo run --locked", core)
+        full = "inputs.full || github.event_name == 'workflow_dispatch'"
+        self.assertIn("      - run: cargo test --locked\n        if: " + full
+                      + " || (matrix.python == '3.14' && !inputs.core_selected)", sdk)
+        self.assertIn("      - run: cargo test --locked --features provider-admission\n        if: " + full + "\n", sdk)
+        self.assertIn("      - run: cargo test --locked --features provider-admission -- --skip "
+                      "deep_chain_lifecycle_is_safe_in_a_small_stack_subprocess\n"
+                      "        if: ${{ !inputs.full && github.event_name != 'workflow_dispatch' "
+                      "&& matrix.python == '3.14' }}", sdk)
+        self.assertEqual(sdk.count("--skip "), 1)
+        self.assertNotIn("--skip ", core)
 
     def test_rust_cache_is_pinned_and_limited_to_routine_ci(self) -> None:
         directory = ROOT / ".github/workflows"

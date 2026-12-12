@@ -43,6 +43,8 @@ Keep the small-stack deep-chain and exponential explanation-budget tests. Use sy
 
 Require the final **`CI`** status check, which reports even when unrelated suites are skipped. Avoid requiring conditional matrix jobs. Individual suites remain manually runnable; manual CI and release candidates run all suites without filtering. Release qualification remains bound to its exact source commit, complete full-CI/native/platform/audit matrix and explicit approvals. Routine cancellation cannot cancel release or publication runs.
 
+Routine CI executes the default Rust test suite in the core job when selected, or in the Python 3.14 SDK job when only SDK validation is selected. The routine SDK provider-admission suite skips only the redundant 10,000-artifact small-stack deep-chain test; all other provider-admission, provider-host, bounded-expression and Python tests retain their existing coverage. Manual SDK validation and full release qualification run both complete Rust feature configurations without this exclusion. Keep the default deep-chain test mandatory and revisit this routing if it becomes feature-dependent.
+
 Routine Rust and Python integration jobs restore dependency compilation caches. Only successful routine pushes to `main` save caches; pull requests restore without saving. Cache keys distinguish suites and resolved Python interpreter versions, in addition to Rust toolchain, platform and dependency inputs. Workspace crates, installed Cargo binaries, and failed builds are not saved by the cache action. Cache misses do not skip compilation or tests. Manual validation, release qualification and source/wheel artifact checks do not use this cache.
 
 ## Review Dependencies and Artifacts
