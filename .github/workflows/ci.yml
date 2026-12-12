@@ -28,6 +28,7 @@ jobs:
       artifacts: ${{ steps.paths.outputs.artifacts }}
       full: ${{ steps.paths.outputs.full }}
       full_matrix: ${{ steps.paths.outputs.full_matrix }}
+      source_only: ${{ steps.paths.outputs.source_only }}
       sha: ${{ steps.paths.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -80,6 +81,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.artifacts == 'true'
     uses: ./.github/workflows/release-artifacts.yml
+    with:
+      source_only: ${{ needs.changes.outputs.source_only == 'true' }}
   check:
     name: CI
     if: always()
