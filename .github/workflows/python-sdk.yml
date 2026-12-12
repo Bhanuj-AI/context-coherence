@@ -7,6 +7,10 @@ on:
       full:
         type: boolean
         default: true
+      core_selected:
+        description: Routine parent CI requires the default Rust core suite for this commit.
+        type: boolean
+        default: false
   workflow_dispatch:
 jobs:
   sdk:
@@ -47,10 +51,16 @@ jobs:
       - run: cargo fmt --manifest-path bindings/python/Cargo.toml --check
         if: inputs.full || github.event_name == 'workflow_dispatch' || matrix.python == '3.14'
       - run: cargo clippy --manifest-path bindings/python/Cargo.toml --locked --all-targets -- -D warnings
+      # The parent CI gate requires the selected core job to pass for this commit.
+      # Keep the default suite here when core was not selected (including SDK-only changes).
       - run: cargo test --locked
-        if: inputs.full || github.event_name == 'workflow_dispatch' || matrix.python == '3.14'
+        if: inputs.full || github.event_name == 'workflow_dispatch' || (matrix.python == '3.14' && !inputs.core_selected)
       - run: cargo test --locked --features provider-admission
-        if: inputs.full || github.event_name == 'workflow_dispatch' || matrix.python == '3.14'
+        if: inputs.full || github.event_name == 'workflow_dispatch'
+      # The default suite already exercises the feature-independent deep-chain stress case.
+      # Retain all other tests, including provider-specific lifecycle/admission tests.
+      - run: cargo test --locked --features provider-admission -- --skip deep_chain_lifecycle_is_safe_in_a_small_stack_subprocess
+        if: ${{ !inputs.full && github.event_name != 'workflow_dispatch' && matrix.python == '3.14' }}
       - run: cargo test --locked --manifest-path crates/provider-host/Cargo.toml
         if: inputs.full || github.event_name == 'workflow_dispatch' || matrix.python == '3.14'
       - run: cargo test --locked --manifest-path providers/bounded-expression/Cargo.toml
