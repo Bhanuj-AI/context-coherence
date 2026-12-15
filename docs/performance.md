@@ -35,3 +35,85 @@ Durable writes validate the complete candidate and the old stored image. Only ch
 Record current graph shape, changed fraction, source sizes, retained history, declaration trust, execution cost, native variant, storage, interpreter/compiler and process conditions. Separate initialization, steady-state work, planning, publication, collection and recovery. Distinguish logical payload from RSS, nested timings from additive totals, and missing provider usage from zero usage.
 
 The [synthetic model comparison](llm-experiment.md) captures actual invocation counts, provider-reported token usage where available, latency and separate cost estimates. Mock counters demonstrate routing, not model quality, token savings or billing. No schema or text similarity establishes semantic equivalence. Evaluate your own dependency contract and failure cases before relying on any saving.
+
+## Measure Native Byte Reuse
+
+Historical preliminary native in-memory trials compare strict authority, equivalence-enabled
+strict dependencies and explicit ExactBytes contracts. These are Rust-only source
+capabilities; Python and durable authorities retain strict defaults.
+
+On one Apple M5 Pro/macOS ARM64 host with Rust 1.95.0 release builds, 198 fresh-process
+trials covered 22 workloads, three configurations and three repetitions. These test-library timings include test-only structural reference
+checks as well as profiling; they are not instrumentation-free production timings.
+The follow-up below measures the production library separately. A 32-node
+chain refreshed 24 times executed 768 computations in strict mode versus 24 executions
+and 744 explicit reconciliations in ExactBytes mode. End-to-end cycle times include
+actual synthetic computation, registration, planning, assessment, reconciliation and
+scheduled collection. All three modes use test-only allocator and mutex-timing hooks,
+which can perturb short-operation and contention costs. Work settings are minimum
+busy-spin targets. Medians across three trials:
+
+| Synthetic work per execution | Strict | Enabled strict | ExactBytes |
+|---|---:|---:|---:|
+| 0 µs | 21.4 ms | 121.3 ms | 87.6 ms |
+| 25 µs | 40.2 ms | 133.6 ms | 90.7 ms |
+| 100 µs | 97.4 ms | 190.1 ms | 94.7 ms |
+| 500 µs | 404.8 ms | 496.6 ms | 99.4 ms |
+
+Avoidance alone does not establish savings. The sign changes between the measured
+25-µs and 100-µs cases; the 100-µs benefit is small. A linear zero-work overhead estimate
+is about 89 µs per avoided execution for this chain, not a universal threshold.
+High-fan-in and larger graphs still incur substantial native validation overhead.
+At eight callers, acquisition wait dominates summed API latency for the measured
+shared-authority workload; no linear throughput scaling is claimed. These preliminary
+measurements do not establish production p99 or memory-capacity guarantees.
+
+Witness-aware collection reclaims unreferenced intermediate epochs while protecting
+original snapshots and current/pending support. In the no-periodic-collection chain
+case, explicit collection reduced 744 retained witnesses to 31 current witnesses.
+Logical retained bytes, requested allocator bytes and RSS are different measurements;
+none alone describes all memory. See [native contracts](dependency-equivalence.md)
+for retention, capacity and compatibility boundaries.
+
+## Qualify Scoped Native Validation
+
+A bounded follow-up preserves the original 22-case parameters and separately confirms
+results against the production Rust library, excluding test-only oracles, allocator
+tracing and core timing hooks. There were 639 fresh-process trials across the matched
+before/after matrix, production confirmations and explicitly labelled direct-call cases.
+Three repetitions per case/mode used Rust 1.95.0 on one Apple M5 Pro/macOS ARM64 host.
+
+One independent checker now validates operation-local prerequisite closures. Full
+plans and collection still audit all outputs; publication still validates every
+accessible invocation input. No validity cache survives a lock or operation.
+
+Production-library median end-to-end milliseconds, with preview behaviour unchanged:
+
+| Workload | Enabled strict before → after | ExactBytes before → after | ExactBytes direct |
+|---|---:|---:|---:|
+| baseline | 95.32 → 43.11 | 87.97 → 45.92 | 27.44 |
+| larger | 3662.48 → 1496.00 | 3454.15 → 1599.55 | 820.09 |
+| high-fanin | 4613.18 → 259.45 | 4724.35 → 340.75 | 202.70 |
+
+Baseline is a 32-node chain over 24 refresh cycles; larger is a 256-node chain over
+12 cycles; high-fan-in is 128 nodes, depth two, 64 inputs per consumer, over 12 cycles.
+Payloads are 64 bytes, all replacements are equal and collection runs every five
+cycles. Actual execution/avoidance counts and retained logical state stay unchanged.
+
+Direct reconciliation uses the existing atomic API without an optional preliminary
+assessment. It revalidates eligibility and does not execute work. The baseline linear
+break-even estimate falls from about 108 µs to 52 µs with preview, or 27 µs directly,
+per avoided execution. At a measured workflow using a 100-µs minimum work target, direct
+reuse is about 3.2× faster than strict recomputation; at 500 µs, about 11.1×. These
+estimates and workload observations are not universal thresholds. Cheap work can still
+be faster to recompute, especially on deep graphs.
+
+Cumulative traversal allocations and absolute mutex-held/wait time decrease, while
+retained logical memory and peak measured heap remain essentially unchanged. Eight
+callers still spend a high fraction of summed API latency waiting for the mutex.
+No linear scaling, production p99 or memory-capacity guarantee is established.
+
+The [shared native workload](../examples/native_performance.rs) links the production
+library. Its explicit configuration uses `CO2_BENCH_*` variables and requires an output
+path. See [native contracts](dependency-equivalence.md) for direct-call handling and
+scoped/full audit boundaries. Timed workloads are not automatically executed in CI.

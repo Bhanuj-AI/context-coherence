@@ -31,6 +31,16 @@ fn accounted(causes: &[InvalidationCause]) -> u64 {
                     .map(|p| 32 + p.as_str().len())
                     .sum::<usize>();
             let reason = match &c.reason {
+                #[cfg(feature = "dependency-equivalence")]
+                InvalidationReason::ContextContinuityChanged {
+                    artifact,
+                    observed_epoch,
+                    current_epoch,
+                } => {
+                    artifact.as_str().len()
+                        + std::mem::size_of_val(observed_epoch)
+                        + std::mem::size_of_val(current_epoch)
+                }
                 InvalidationReason::ResourceChanged { observed, current } => {
                     observed.resource.as_str().len()
                         + observed.version.as_str().len()

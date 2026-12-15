@@ -2,6 +2,42 @@
 
 [06 — Reference](docs/reference.md) · [Explore documentation](docs/README.md)
 
+## Unreleased
+
+### Added
+
+- Explicit `ArtifactVersion` and `ExactBytes` dependency semantics for native Rust in-memory authorities.
+- Trusted, frozen dependency contracts for deterministic consumers.
+- Independent artifact generation, value revision, continuity epoch and mandatory guard revision coordinates.
+- Immutable continuity witnesses and explicit atomic reuse reconciliation.
+- Transitive mandatory-control ABA protection across mixed dependency paths.
+- Separate context validity, execution disposition and reuse eligibility.
+- Witness-aware retention, collection, capacity controls and lifecycle statistics.
+
+### Changed
+
+- Scope targeted validity checks to complete operation-local prerequisite closures.
+- Reduce redundant graph traversal, binding copies, guard allocations and action construction.
+- Support direct reconciliation without preliminary reuse assessment.
+- Extend native explanations to identify changes in supporting provenance.
+- Preserve complete authority audits during planning and collection.
+
+### Performance
+
+- Complete 639 native optimisation benchmark trials, including production-library confirmations.
+- Achieve up to 17.78× improvement in equivalence-enabled strict processing against the pre-optimisation implementation.
+- Achieve up to 24.42× end-to-end speedup over ordinary strict recomputation in the tested expensive high-fan-in workload.
+- Reduce estimated workload-specific reconciliation break-even from 108 µs to 27 µs.
+- Reclaim 95.8% of retained continuity witnesses in the tested lifecycle workload.
+
+### Compatibility
+
+- Dependency equivalence remains explicitly opt-in through the native Rust `dependency-equivalence` feature.
+- Existing strict dependency semantics remain the default.
+- Python SDK, framework adapters, durable authorities, dependency pins and provider SPI 1.0 remain unchanged.
+- Performance measurements are workload-specific; no universal throughput, latency or memory guarantees are introduced.
+
+
 ## 0.1.1
 
 - Add public Python SDK and provider API docstrings explaining dependency assurance, planning, lifecycle and host responsibilities.
