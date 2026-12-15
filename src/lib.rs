@@ -5,6 +5,8 @@
 //! plans. See the repository architecture for the exact consistency boundary.
 
 mod domain;
+#[cfg(feature = "dependency-equivalence")]
+pub mod equivalence;
 mod graph;
 mod lifecycle;
 #[cfg(feature = "persistence-sqlite")]
@@ -72,3 +74,6 @@ pub use persistence::recovery::{
     AuthorityReadiness, AuthorityStatus, HistoricalArtifact, HistoricalAttempt,
     HistoricalAttemptState, StorageStatistics,
 };
+
+#[cfg(test)]
+mod native_bench;

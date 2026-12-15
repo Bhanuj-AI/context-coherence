@@ -20,6 +20,12 @@ impl State<SalsaEngine> {
         self.fork_with_engine(false)
     }
     fn fork_with_engine(&self, rebuild: bool) -> Result<(Self, u64)> {
+        #[cfg(feature = "dependency-equivalence")]
+        if self.equivalence.is_some() {
+            return Err(super::FoundationError::Invalid(
+                "in-memory equivalence cannot enter durable preparation",
+            ));
+        }
         let start = std::time::Instant::now();
         // A lifecycle-only operation cannot query or mutate this placeholder.
         // The live engine remains owned by the original until known commit.
@@ -32,6 +38,8 @@ impl State<SalsaEngine> {
         Ok((
             Self {
                 durable: None,
+                #[cfg(feature = "dependency-equivalence")]
+                equivalence: None,
                 recovery: self.recovery.clone(),
                 engine,
                 structure: self.structure.clone(),

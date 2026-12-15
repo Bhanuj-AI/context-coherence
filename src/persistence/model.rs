@@ -130,6 +130,11 @@ pub(crate) struct DomainImage {
 }
 impl DomainImage {
     pub fn capture(s: &State<SalsaEngine>, mut identity: IdentityContext) -> Result<Self> {
+        #[cfg(feature = "dependency-equivalence")]
+        require(
+            s.equivalence.is_none(),
+            "in-memory equivalence cannot be serialized",
+        )?;
         identity.captured_memory_scope = if let Some(namespace) = s.lifecycle.namespace {
             require(
                 namespace == identity.namespace

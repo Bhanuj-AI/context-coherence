@@ -97,6 +97,8 @@ impl DependencyEngine for SalsaEngine {
     }
 
     fn replace(&mut self, id: &ComputationId, generation: u64, inputs: &[Input]) {
+        #[cfg(all(test, feature = "native-bench-instrumentation"))]
+        let _stage = crate::native_bench::stage("salsa_projection");
         let edges = inputs
             .iter()
             .map(|input| match input {
@@ -116,6 +118,8 @@ impl DependencyEngine for SalsaEngine {
     }
 
     fn is_valid(&self, id: &ComputationId) -> bool {
+        #[cfg(all(test, feature = "native-bench-instrumentation"))]
+        let _stage = crate::native_bench::stage("salsa_validity");
         let revision = salsa::plumbing::current_revision(&self.db);
         let mut warmed = self.warmed.borrow_mut();
         if warmed.0 != Some(revision) {

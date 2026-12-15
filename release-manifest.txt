@@ -207,6 +207,7 @@ docs/atomic-evidence-admission.md
 docs/capabilities.md
 docs/claude-agents-integration.md
 docs/concepts.md
+docs/dependency-equivalence.md
 docs/discover.md
 docs/distribution.md
 docs/durable-authorities.md
@@ -238,6 +239,7 @@ docs/use-cases/loan-assessment.md
 docs/use-cases/supply-chain.md
 examples/README.md
 examples/claude_agents_lending.py
+examples/dependency_equivalence.rs
 examples/durable_restart.py
 examples/durable_restart.rs
 examples/google_adk_lending.py
@@ -245,6 +247,7 @@ examples/langgraph_lending.py
 examples/lending.py
 examples/lifecycle_workload.py
 examples/llm_lending.py
+examples/native_performance.rs
 examples/openai_agents_lending.py
 examples/provider_substitution.py
 examples/python_sdk_parity.rs
@@ -308,9 +311,11 @@ requirements/test.in
 requirements/test.txt
 src/domain.rs
 src/engine.rs
+src/equivalence.rs
 src/graph.rs
 src/lib.rs
 src/lifecycle.rs
+src/native_bench.rs
 src/persistence/authority_tests.rs
 src/persistence/codec.rs
 src/persistence/driver.rs
@@ -327,6 +332,7 @@ src/provider_admission.rs
 src/store.rs
 tests/action_planning.rs
 tests/core.rs
+tests/equivalence.rs
 tests/execution_semantics.rs
 tests/hardening.rs
 tests/identity_batch.rs

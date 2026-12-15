@@ -20,6 +20,10 @@ sha2 = { version = "=0.10.9", optional = true }
 libc = { version = "=0.2.191", optional = true }
 
 [features]
+# Test-only native profiling; no production hooks or dependencies.
+native-bench-instrumentation = []
+# Native-only, opt-in in-memory value contracts; not forwarded by Python.
+dependency-equivalence = []
 # Unsupported native validation harness only; not forwarded by the SDK.
 durable-authority-tests = ["persistence-sqlite", "provider-admission"]
 persistence-sqlite = ["dep:rusqlite", "dep:sha2", "dep:libc", "provider-admission"]

@@ -29,3 +29,10 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: cargo run --locked --example selective_plan
+      - name: Validate opt-in native equivalence
+        run: |
+          cargo clippy --locked --all-targets --features dependency-equivalence -- -D warnings
+          cargo test --locked --features dependency-equivalence --lib equivalence::
+          cargo test --locked --features dependency-equivalence --test equivalence
+          cargo test --locked --features dependency-equivalence,native-bench-instrumentation --lib native_bench::trace_confirms
+          cargo run --locked --features dependency-equivalence --example dependency_equivalence

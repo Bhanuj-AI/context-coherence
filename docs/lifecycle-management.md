@@ -142,3 +142,19 @@ With [durable authorities](durable-authorities.md), lifecycle changes and logica
 ## Reserve Atomic Bundles
 
 `new_identities([IdentityKind.ATTEMPT, IdentityKind.ARTIFACT])` reserves all requested identities in one mutation and returns ordered typed reservations. Capacity, canonical length and every per-kind counter are checked before issuance; an unsuccessful bundle publishes no reservations. Durable acknowledgement waits for commitment. Existing individual allocation, discard, burning and recovery semantics remain. See [the complete contract](planning-and-identities.md#reserve-identities-together).
+
+## Collect Native Continuity Support
+
+The opt-in Rust in-memory [dependency equivalence](dependency-equivalence.md) mode
+extends this collector. Original invocation snapshots remain strong roots even when
+current validity uses a newer continuity witness. Pending invocations pin captured
+historical witness epochs; current witnesses pin their resolved support. Earlier
+witnesses linked only by `previous_epoch` can be reclaimed. Collection preserves
+revision floors and reconstructs the existing engine before deletion.
+
+`collect_with_witness_budget` rejects an impossible target without partial reclamation.
+Missing required support fails closed. Records and witnesses can remain pinned despite
+retention targets, so capacity rejection remains possible. Returned record/witness
+copies are owned snapshots and do not retain internal history. Native equivalence is
+not exposed through Python or durable authorities. See the native guide for statistics
+and historical explanation behaviour.

@@ -5,9 +5,22 @@ use crate::local_admission::{AdmissionState, RequiredAdmission};
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem::ManuallyDrop;
 use std::sync::{
-    Mutex, MutexGuard,
+    Mutex,
     atomic::{AtomicBool, Ordering},
 };
+
+#[cfg(all(
+    test,
+    feature = "native-bench-instrumentation",
+    not(feature = "persistence-sqlite")
+))]
+type StateGuard<'a> = crate::native_bench::HeldGuard<'a>;
+#[cfg(not(all(
+    test,
+    feature = "native-bench-instrumentation",
+    not(feature = "persistence-sqlite")
+)))]
+type StateGuard<'a> = std::sync::MutexGuard<'a, State<SalsaEngine>>;
 
 pub(crate) type Slot = (ComputationId, OutputId);
 
@@ -29,6 +42,8 @@ pub(crate) enum Attempt {
 }
 
 pub(crate) struct State<E> {
+    #[cfg(feature = "dependency-equivalence")]
+    pub(crate) equivalence: Option<crate::equivalence::EquivalenceState>,
     #[cfg(feature = "persistence-sqlite")]
     pub(crate) durable: Option<crate::persistence::driver::DurableState>,
     #[cfg(feature = "persistence-sqlite")]
@@ -62,6 +77,8 @@ impl<E: Default> Default for State<E> {
             fail_before_publish: false,
             engine: E::default(),
             structure: Default::default(),
+            #[cfg(feature = "dependency-equivalence")]
+            equivalence: None,
             resources: BTreeMap::new(),
             latest: BTreeMap::new(),
             slot_generations: BTreeMap::new(),
@@ -149,11 +166,11 @@ impl ScopedContext<'_> {
             {
                 return Err(Error::DependencyNotAccessible(key));
             }
+            #[cfg(feature = "dependency-equivalence")]
+            state.validate_captured_equivalence(&self.attempt)?;
             let record = state.records.get(id).ok_or(Error::EngineInvariant)?;
             let slot = slot_of(&record.artifact);
-            if state.latest.get(&slot) != Some(id)
-                || !state.engine.is_valid(&state.engine_keys[&slot])
-            {
+            if state.latest.get(&slot) != Some(id) || !state.output_is_valid(&slot)? {
                 return Err(Error::StaleDependency);
             }
             let artifact = record.artifact.clone();
@@ -191,12 +208,22 @@ impl Coherence {
         }
         Ok(())
     }
-    pub(crate) fn lock_admin(&self) -> Result<MutexGuard<'_, State<SalsaEngine>>, Error> {
+    pub(crate) fn lock_admin(&self) -> Result<StateGuard<'_>, Error> {
         self.check_process()?;
         if self.closed.load(Ordering::Acquire) {
             return Err(Error::AuthorityClosed);
         }
+        #[cfg(all(test, feature = "native-bench-instrumentation"))]
+        let lock_started = crate::native_bench::lock_started();
         let guard = self.state.lock().map_err(|_| Error::LockPoisoned)?;
+        #[cfg(all(test, feature = "native-bench-instrumentation"))]
+        crate::native_bench::lock_acquired(lock_started);
+        #[cfg(all(
+            test,
+            feature = "native-bench-instrumentation",
+            not(feature = "persistence-sqlite")
+        ))]
+        let guard = crate::native_bench::HeldGuard::new(guard);
         #[cfg(feature = "persistence-sqlite")]
         let mut guard = guard;
         if self.closed.load(Ordering::Acquire) {
@@ -214,7 +241,7 @@ impl Coherence {
         }
         Ok(guard)
     }
-    pub(crate) fn lock(&self) -> Result<MutexGuard<'_, State<SalsaEngine>>, Error> {
+    pub(crate) fn lock(&self) -> Result<StateGuard<'_>, Error> {
         let guard = self.lock_admin()?;
         #[cfg(feature = "persistence-sqlite")]
         if !guard.recovery.ready() {
@@ -491,7 +518,7 @@ impl Coherence {
                 current: current.clone(),
             });
         }
-        let valid = state.engine.is_valid(&state.engine_keys[&slot]);
+        let valid = state.output_is_valid(&slot)?;
         Ok(ArtifactStatus::Current(if valid {
             ContextValidity::Valid
         } else {
@@ -620,13 +647,9 @@ impl<E: DependencyEngine> State<E> {
             if slot.0 == computation {
                 return Err(Error::Cycle);
             }
-            if state.latest.get(&slot) != Some(&id)
-                || !state.engine.is_valid(&state.engine_keys[&slot])
-            {
-                return Err(Error::StaleDependency);
-            }
             dependencies.push(Dependency::Artifact(id));
         }
+        state.validate_snapshot(&dependencies)?;
         // Keep execution semantics stable for an identity after its first
         // successful registration; a new identity is needed for changed semantics.
         if let Some((_, existing)) = state.latest.iter().find(|(slot, _)| slot.0 == computation) {
@@ -650,6 +673,12 @@ impl<E: DependencyEngine> State<E> {
             computation,
             dependencies,
         };
+        #[cfg(feature = "dependency-equivalence")]
+        let captured = if state.equivalence.is_some() {
+            Some(state.capture_equivalence(&invocation.dependencies)?)
+        } else {
+            None
+        };
         state.lifecycle.consume(
             state.admission.authority,
             IdentityKind::Attempt,
@@ -660,6 +689,15 @@ impl<E: DependencyEngine> State<E> {
             .lifecycle
             .attempt_order
             .insert(attempt.clone(), state.lifecycle.clock);
+        #[cfg(feature = "dependency-equivalence")]
+        if let Some(captured) = captured {
+            state
+                .equivalence
+                .as_mut()
+                .unwrap()
+                .pending
+                .insert(attempt.clone(), captured);
+        }
         state.attempts.insert(
             attempt,
             Attempt::Pending(Pending {
@@ -759,11 +797,11 @@ impl<E: DependencyEngine> State<E> {
                 .map(|o| o.artifact.as_str())
                 .collect::<Vec<_>>(),
         )?;
+        #[cfg(feature = "dependency-equivalence")]
+        state.validate_captured_equivalence(attempt)?;
         // Validate *all* accessible inputs, including ones a trusted developer
         // later narrows for an individual output.
-        for dep in &pending.invocation.dependencies {
-            state.validate_dependency(dep)?;
-        }
+        state.validate_snapshot(&pending.invocation.dependencies)?;
 
         let accessible: BTreeSet<_> = pending
             .invocation
@@ -836,12 +874,20 @@ impl<E: DependencyEngine> State<E> {
             .next_engine_id
             .checked_add(new_key_count)
             .ok_or(Error::GenerationExhausted)?;
-        let structural = state.structure.prepare(&replacements);
+        let structural = {
+            #[cfg(all(test, feature = "native-bench-instrumentation"))]
+            let _stage = crate::native_bench::stage("structural_preflight");
+            state.structure.prepare(&replacements)
+        };
         #[cfg(test)]
-        assert_eq!(
-            structural.is_none(),
-            state.prospective_has_cycle(&replacements)?
-        );
+        {
+            #[cfg(feature = "native-bench-instrumentation")]
+            let _stage = crate::native_bench::stage("test_cycle_oracle");
+            assert_eq!(
+                structural.is_none(),
+                state.prospective_has_cycle(&replacements)?
+            );
+        }
         let structural = structural.ok_or(Error::Cycle)?;
         // A batch must not invalidate an artifact it captured through another
         // output it replaces in that same batch, even without a cycle.
@@ -862,6 +908,17 @@ impl<E: DependencyEngine> State<E> {
             }
         }
 
+        #[cfg(feature = "dependency-equivalence")]
+        let mut equivalent = BTreeMap::new();
+        #[cfg(feature = "dependency-equivalence")]
+        if state.equivalence.is_some() {
+            for (_, generation, out, _, effective) in &prepared {
+                equivalent.insert(
+                    out.artifact.clone(),
+                    state.prepare_equivalent_output(attempt, out, *generation, effective)?,
+                );
+            }
+        }
         #[cfg(test)]
         if state.fail_before_publish {
             return Err(Error::Admission(AdmissionFailure::PublicationRejected));
@@ -878,7 +935,7 @@ impl<E: DependencyEngine> State<E> {
                         let producer = slot_of(&state.records[id].artifact);
                         inputs.push(Input::Computation(
                             state.engine_keys[&producer].clone(),
-                            state.slot_generations[&producer],
+                            state.engine_epoch(&producer),
                         ));
                     }
                 }
@@ -910,7 +967,23 @@ impl<E: DependencyEngine> State<E> {
                     value: out.value,
                 },
             };
-            state.engine.replace(&engine_key, generation, &inputs);
+            #[cfg(feature = "dependency-equivalence")]
+            let publication = equivalent.remove(&out.artifact);
+            #[cfg(feature = "dependency-equivalence")]
+            let engine_generation = publication
+                .as_ref()
+                .map_or(generation, |p| p.coordinates.continuity_epoch);
+            #[cfg(not(feature = "dependency-equivalence"))]
+            let engine_generation = generation;
+            state
+                .engine
+                .replace(&engine_key, engine_generation, &inputs);
+            #[cfg(feature = "dependency-equivalence")]
+            if let Some(publication) = publication {
+                let eq = state.equivalence.as_mut().unwrap();
+                eq.heads.insert(slot.clone(), publication.coordinates);
+                eq.records.insert(out.artifact.clone(), publication);
+            }
             state.slot_generations.insert(slot.clone(), generation);
             state.latest.insert(slot, out.artifact.clone());
             state.lifecycle.consume(
@@ -935,6 +1008,10 @@ impl<E: DependencyEngine> State<E> {
         state
             .computation_generations
             .insert(computation, next_computation_generation);
+        #[cfg(feature = "dependency-equivalence")]
+        if let Some(eq) = state.equivalence.as_mut() {
+            eq.pending.remove(attempt);
+        }
         state.attempts.insert(attempt.clone(), Attempt::Completed);
         state.structure.install(structural);
         Ok(result)
@@ -1013,15 +1090,63 @@ impl<E: DependencyEngine> State<E> {
             None => Err(Error::UnknownAttempt(id.clone())),
         }
     }
+    /// One transient native validation view per complete snapshot, under the
+    /// existing authority lock. No cross-operation cache or new validity rules.
+    fn validate_snapshot(&self, dependencies: &[Dependency]) -> Result<(), Error> {
+        #[cfg(all(test, feature = "native-bench-instrumentation"))]
+        let _stage = crate::native_bench::stage("snapshot_validation");
+        #[cfg(feature = "dependency-equivalence")]
+        if self.equivalence.is_some()
+            && dependencies
+                .iter()
+                .any(|d| matches!(d, Dependency::Artifact(_)))
+        {
+            let roots = dependencies
+                .iter()
+                .filter_map(|d| {
+                    if let Dependency::Artifact(id) = d {
+                        Some(id)
+                    } else {
+                        None
+                    }
+                })
+                .map(|id| {
+                    self.records
+                        .get(id)
+                        .map(|r| slot_of(&r.artifact))
+                        .ok_or(Error::EngineInvariant)
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            let (_, validity) =
+                self.checked_plan_scope(PlanPolicy::default(), Some(&roots), false)?;
+            for dep in dependencies {
+                let valid = match dep {
+                    Dependency::Resource(o) => self.resources.get(&o.resource) == Some(o),
+                    Dependency::Artifact(id) => {
+                        let slot =
+                            slot_of(&self.records.get(id).ok_or(Error::EngineInvariant)?.artifact);
+                        self.latest.get(&slot) == Some(id)
+                            && *validity.get(&slot).ok_or(Error::EngineInvariant)?
+                    }
+                };
+                if !valid {
+                    return Err(Error::StaleDependency);
+                }
+            }
+            return Ok(());
+        }
+        for dep in dependencies {
+            self.validate_dependency(dep)?;
+        }
+        Ok(())
+    }
     pub(crate) fn validate_dependency(&self, dep: &Dependency) -> Result<(), Error> {
         match dep {
             Dependency::Resource(obs) if self.resources.get(&obs.resource) == Some(obs) => Ok(()),
             Dependency::Resource(_) => Err(Error::StaleDependency),
             Dependency::Artifact(id) => {
                 let slot = slot_of(&self.records.get(id).ok_or(Error::EngineInvariant)?.artifact);
-                if self.latest.get(&slot) == Some(id)
-                    && self.engine.is_valid(&self.engine_keys[&slot])
-                {
+                if self.latest.get(&slot) == Some(id) && self.output_is_valid(&slot)? {
                     Ok(())
                 } else {
                     Err(Error::StaleDependency)
@@ -1034,9 +1159,7 @@ impl<E: DependencyEngine> State<E> {
             return Ok(Vec::new());
         };
         let record = self.records.get(id).ok_or(Error::EngineInvariant)?;
-        record
-            .provenance
-            .effective
+        self.effective_dependencies(&record.artifact.id)?
             .iter()
             .filter_map(|dep| match dep {
                 Dependency::Artifact(id) => Some(id),
@@ -1114,7 +1237,7 @@ impl<E: DependencyEngine> State<E> {
         let artifact = self.latest.get(slot).ok_or(Error::EngineInvariant)?;
         artifact_path.push(artifact.clone());
         let record = self.records.get(artifact).ok_or(Error::EngineInvariant)?;
-        for dep in &record.provenance.effective {
+        for dep in self.effective_dependencies(&record.artifact.id)? {
             match dep {
                 Dependency::Resource(observed) => {
                     let current = self
@@ -1151,6 +1274,17 @@ impl<E: DependencyEngine> State<E> {
                                 artifact: artifact.clone(),
                                 current: current.clone(),
                             },
+                        });
+                    } else if let Some(reason) = self.binding_reason(
+                        self.latest.get(slot).ok_or(Error::EngineInvariant)?,
+                        artifact,
+                    )? {
+                        let mut stale_path = artifact_path.clone();
+                        stale_path.push(artifact.clone());
+                        output.push(InvalidationCause {
+                            path: path.clone(),
+                            artifact_path: stale_path,
+                            reason,
                         });
                     } else {
                         self.causes(&producer, path, artifact_path, output)?;
@@ -1288,16 +1422,52 @@ impl<E: DependencyEngine> State<E> {
     }
     /// One shared action/policy implementation. This transient provenance walk
     /// is independent of Salsa and is cross-checked for EVERY current output.
-    fn action_plan(&self, policy: PlanPolicy) -> Result<(ActionPlan, BTreeMap<Slot, bool>), Error> {
-        let graph = self
-            .latest
-            .keys()
-            .map(|s| Ok((s.clone(), self.dependencies_of(s)?)))
-            .collect::<Result<BTreeMap<_, _>, Error>>()?;
-        let order = crate::graph::topological_order(&graph).ok_or(Error::EngineInvariant)?;
+    pub(crate) fn action_plan(
+        &self,
+        policy: PlanPolicy,
+    ) -> Result<(ActionPlan, BTreeMap<Slot, bool>), Error> {
+        self.checked_plan_scope(policy, None, true)
+    }
+    /// The SAME independent checker serves full plans and operation-local input
+    /// closures. No validity result survives the lock/operation that produced it.
+    pub(crate) fn checked_plan_scope(
+        &self,
+        policy: PlanPolicy,
+        roots: Option<&[Slot]>,
+        include_actions: bool,
+    ) -> Result<(ActionPlan, BTreeMap<Slot, bool>), Error> {
+        #[cfg(all(test, feature = "native-bench-instrumentation"))]
+        let _stage = crate::native_bench::stage("action_plan");
+        let (graph, order) = (|| {
+            #[cfg(all(test, feature = "native-bench-instrumentation"))]
+            let _stage = crate::native_bench::stage("plan_topology");
+            let mut graph = BTreeMap::new();
+            let mut pending = roots.map_or_else(
+                || self.latest.keys().cloned().collect::<Vec<_>>(),
+                <[Slot]>::to_vec,
+            );
+            while let Some(slot) = pending.pop() {
+                if graph.contains_key(&slot) {
+                    continue;
+                }
+                if !self.latest.contains_key(&slot) {
+                    return Err(Error::EngineInvariant);
+                }
+                let dependencies = self.dependencies_of(&slot)?;
+                // Traverse actual effective provenance, NOT the structural index:
+                // the native checker remains independent of the Salsa projection.
+                if roots.is_some() {
+                    pending.extend(dependencies.iter().cloned());
+                }
+                graph.insert(slot, dependencies);
+            }
+            let order = crate::graph::topological_order(&graph).ok_or(Error::EngineInvariant)?;
+            Ok::<_, Error>((graph, order))
+        })()?;
+
         let mut validity_by_slot = BTreeMap::<Slot, bool>::new();
         let mut dispositions = BTreeMap::new();
-        let mut steps = Vec::with_capacity(order.len());
+        let mut steps = Vec::with_capacity(if include_actions { order.len() } else { 0 });
         for slot in order {
             let artifact = self
                 .latest
@@ -1305,8 +1475,10 @@ impl<E: DependencyEngine> State<E> {
                 .ok_or(Error::EngineInvariant)?
                 .clone();
             let record = self.records.get(&artifact).ok_or(Error::EngineInvariant)?;
+            #[cfg(all(test, feature = "native-bench-instrumentation"))]
+            let native_stage = crate::native_bench::stage("native_node");
             let mut independent = true;
-            for dep in &record.provenance.effective {
+            for dep in self.effective_dependencies(&record.artifact.id)? {
                 independent &= match dep {
                     Dependency::Resource(observed) => {
                         self.resources
@@ -1319,17 +1491,23 @@ impl<E: DependencyEngine> State<E> {
                             slot_of(&self.records.get(id).ok_or(Error::EngineInvariant)?.artifact);
                         let current = self.latest.get(&producer).ok_or(Error::EngineInvariant)?;
                         current == id
+                            && self.binding_is_current(&artifact, id)?
                             && *validity_by_slot
                                 .get(&producer)
                                 .ok_or(Error::EngineInvariant)?
                     }
                 };
             }
+            #[cfg(all(test, feature = "native-bench-instrumentation"))]
+            drop(native_stage);
             let valid = self.engine.is_valid(&self.engine_keys[&slot]);
             if valid != independent {
                 return Err(Error::EngineInvariant);
             }
             validity_by_slot.insert(slot.clone(), independent);
+            if !include_actions {
+                continue;
+            }
             let execution = record.invocation.execution;
             let validity = if valid {
                 ContextValidity::Valid
@@ -1378,9 +1556,9 @@ impl<E: DependencyEngine> State<E> {
                     PlanAction::Revalidate
                 }
             };
-            for prerequisite in self.dependencies_of(&slot)? {
+            for prerequisite in graph.get(&slot).ok_or(Error::EngineInvariant)? {
                 let upstream = *dispositions
-                    .get(&prerequisite)
+                    .get(prerequisite)
                     .ok_or(Error::EngineInvariant)?;
                 if matches!(
                     upstream,
@@ -1389,7 +1567,7 @@ impl<E: DependencyEngine> State<E> {
                     reasons.push(PlanReason::PrerequisiteNotReady {
                         computation: prerequisite.0.clone(),
                         output: prerequisite.1.clone(),
-                        artifact: self.latest[&prerequisite].clone(),
+                        artifact: self.latest[prerequisite].clone(),
                         action: upstream,
                     });
                     // Escalation remains visible for a stale irreversible operation,
@@ -1494,7 +1672,7 @@ impl<E: DependencyEngine> State<E> {
                     .records
                     .get(&step.artifact)
                     .ok_or(Error::EngineInvariant)?;
-                for dep in &record.provenance.effective {
+                for dep in self.effective_dependencies(&record.artifact.id)? {
                     let part = match dep {
                         Dependency::Resource(observed) => {
                             let current = self
@@ -1527,6 +1705,12 @@ impl<E: DependencyEngine> State<E> {
                                 Cost {
                                     count: 1,
                                     bytes: prefix + 1024 + old_path + reason,
+                                }
+                            } else if !self.binding_is_current(&step.artifact, id)? {
+                                Cost {
+                                    count: 1,
+                                    // Extra artifact path entry (32 + ID), reason ID and two u64 stamps.
+                                    bytes: prefix + 1024 + 32 + 16 + 2 * id.as_str().len() as u128,
                                 }
                             } else if !validity[&producer] {
                                 let upstream =
@@ -1573,12 +1757,7 @@ impl<E: DependencyEngine> State<E> {
         let mut output = Vec::new();
         while let Some((slot, position)) = stack.last_mut() {
             let current = self.latest.get(slot).ok_or(Error::EngineInvariant)?;
-            let deps = &self
-                .records
-                .get(current)
-                .ok_or(Error::EngineInvariant)?
-                .provenance
-                .effective;
+            let deps = self.effective_dependencies(current)?;
             let Some(dep) = deps.get(*position) else {
                 stack.pop();
                 path.pop();
@@ -1623,6 +1802,17 @@ impl<E: DependencyEngine> State<E> {
                                 current: current.clone(),
                             },
                         });
+                    } else if let Some(reason) = self.binding_reason(
+                        self.latest.get(slot).ok_or(Error::EngineInvariant)?,
+                        artifact,
+                    )? {
+                        let mut stale_path = artifact_path.clone();
+                        stale_path.push(artifact.clone());
+                        output.push(InvalidationCause {
+                            path: path.clone(),
+                            artifact_path: stale_path,
+                            reason,
+                        });
                     } else if !*validity.get(&producer).ok_or(Error::EngineInvariant)? {
                         path.push(producer.0.clone());
                         artifact_path.push(current.clone());
@@ -1632,6 +1822,82 @@ impl<E: DependencyEngine> State<E> {
             }
         }
         Ok(output)
+    }
+}
+
+impl<E: DependencyEngine> State<E> {
+    pub(crate) fn effective_dependencies(&self, id: &ArtifactId) -> Result<&[Dependency], Error> {
+        #[cfg(feature = "dependency-equivalence")]
+        if let Some(eq) = &self.equivalence {
+            let record = self.records.get(id).ok_or(Error::EngineInvariant)?;
+            let slot = slot_of(&record.artifact);
+            if self.latest.get(&slot) == Some(id) {
+                let epoch = eq
+                    .heads
+                    .get(&slot)
+                    .ok_or(Error::EngineInvariant)?
+                    .continuity_epoch;
+                if let Some(w) = eq.witnesses.get(&(id.clone(), epoch)) {
+                    return Ok(&w.effective_dependencies);
+                }
+            }
+        }
+        Ok(&self
+            .records
+            .get(id)
+            .ok_or(Error::EngineInvariant)?
+            .provenance
+            .effective)
+    }
+    pub(crate) fn engine_epoch(&self, slot: &Slot) -> u64 {
+        #[cfg(feature = "dependency-equivalence")]
+        if let Some(eq) = &self.equivalence {
+            return eq.heads[slot].continuity_epoch;
+        }
+        self.slot_generations[slot]
+    }
+    pub(crate) fn binding_is_current(
+        &self,
+        owner: &ArtifactId,
+        input: &ArtifactId,
+    ) -> Result<bool, Error> {
+        #[cfg(feature = "dependency-equivalence")]
+        {
+            self.binding_current(owner, input)
+        }
+        #[cfg(not(feature = "dependency-equivalence"))]
+        {
+            let _ = (owner, input);
+            Ok(true)
+        }
+    }
+    pub(crate) fn binding_reason(
+        &self,
+        owner: &ArtifactId,
+        input: &ArtifactId,
+    ) -> Result<Option<InvalidationReason>, Error> {
+        #[cfg(feature = "dependency-equivalence")]
+        {
+            self.continuity_reason(owner, input)
+        }
+        #[cfg(not(feature = "dependency-equivalence"))]
+        {
+            let _ = (owner, input);
+            Ok(None)
+        }
+    }
+    pub(crate) fn output_is_valid(&self, slot: &Slot) -> Result<bool, Error> {
+        #[cfg(feature = "dependency-equivalence")]
+        if self.equivalence.is_some() {
+            return self
+                .checked_plan_scope(
+                    PlanPolicy::default(),
+                    Some(std::slice::from_ref(slot)),
+                    false,
+                )
+                .map(|(_, v)| v[slot]);
+        }
+        Ok(self.engine.is_valid(&self.engine_keys[slot]))
     }
 }
 

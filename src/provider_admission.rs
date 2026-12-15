@@ -736,6 +736,8 @@ impl Coherence {
                 .find(|d| dep_ref(d) == reference)
                 .cloned()
                 .ok_or(reject(AdmissionFailure::InvalidEvidence))?;
+            #[cfg(feature = "dependency-equivalence")]
+            s.validate_captured_equivalence(&key.attempt)?;
             s.validate_dependency(&dep)?;
             s.pending_mut(&key.attempt)?
                 .observed

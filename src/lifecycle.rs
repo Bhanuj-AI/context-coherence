@@ -366,15 +366,57 @@ impl Coherence {
                     artifact.as_str(),
                 );
             }
+            #[cfg(feature = "dependency-equivalence")]
+            if let Some(eq) = s.equivalence.as_mut() {
+                eq.pending.remove(attempt);
+            }
             s.attempts.insert(attempt.clone(), Attempt::Abandoned);
             Ok(())
         })
     }
     pub fn collect(&self) -> Result<LifecycleStatistics, Error> {
         self.mutate(|s| {
+            #[cfg(feature = "dependency-equivalence")]
+            if s.equivalence.is_some() {
+                let policy = s
+                    .lifecycle
+                    .config
+                    .retention
+                    .clone()
+                    .unwrap_or(RetentionPolicy {
+                        historical_artifacts: usize::MAX,
+                        terminal_attempts: usize::MAX,
+                    });
+                s.reclaim_with_witness_budget(&policy, None)?;
+                return Ok(s.statistics());
+            }
             if let Some(policy) = s.lifecycle.config.retention.clone() {
                 s.reclaim(&policy)?;
             }
+            Ok(s.statistics())
+        })
+    }
+    /// Native-only collection target. Required support is never evicted to meet it.
+    /// If the target is smaller than the live witness set, nothing is collected.
+    #[cfg(feature = "dependency-equivalence")]
+    pub fn collect_with_witness_budget(
+        &self,
+        maximum: usize,
+    ) -> Result<LifecycleStatistics, Error> {
+        self.mutate(|s| {
+            if s.equivalence.is_none() {
+                return Err(Error::CapacityExceeded("equivalence is disabled".into()));
+            }
+            let policy = s
+                .lifecycle
+                .config
+                .retention
+                .clone()
+                .unwrap_or(RetentionPolicy {
+                    historical_artifacts: usize::MAX,
+                    terminal_attempts: usize::MAX,
+                });
+            s.reclaim_with_witness_budget(&policy, Some(maximum))?;
             Ok(s.statistics())
         })
     }
@@ -384,6 +426,15 @@ impl Coherence {
 }
 impl State<SalsaEngine> {
     fn reclaim(&mut self, policy: &RetentionPolicy) -> Result<(), Error> {
+        self.reclaim_with_witness_budget(policy, None)
+    }
+    fn reclaim_with_witness_budget(
+        &mut self,
+        policy: &RetentionPolicy,
+        witness_budget: Option<usize>,
+    ) -> Result<(), Error> {
+        #[cfg(not(feature = "dependency-equivalence"))]
+        let _ = witness_budget;
         let mut live: BTreeSet<ArtifactId> = self.latest.values().cloned().collect();
         for attempt in self.attempts.values() {
             if let Attempt::Pending(p) = attempt {
@@ -408,6 +459,12 @@ impl State<SalsaEngine> {
         {
             live.insert(id.clone());
         }
+        #[cfg(feature = "dependency-equivalence")]
+        let witnesses = if self.equivalence.is_some() {
+            self.mark_equivalence_support(&mut live)?
+        } else {
+            BTreeSet::new()
+        };
         let mut queue: Vec<_> = live.iter().cloned().collect();
         while let Some(id) = queue.pop() {
             let record = self.records.get(&id).ok_or(Error::EngineInvariant)?;
@@ -417,6 +474,30 @@ impl State<SalsaEngine> {
                     && live.insert(a.clone())
                 {
                     queue.push(a.clone());
+                }
+            }
+        }
+        #[cfg(feature = "dependency-equivalence")]
+        if let Some(eq) = &self.equivalence {
+            let maximum = witness_budget
+                .unwrap_or(eq.limits.max_witnesses)
+                .min(eq.limits.max_witnesses);
+            if witnesses.len() > maximum {
+                return Err(Error::CapacityExceeded(
+                    "required continuity witnesses".into(),
+                ));
+            }
+        }
+        // Preflight ALL fallible reconstruction before deletion. This also validates
+        // that the reconstructed projection agrees with the native authority.
+        let engine = self.rebuild_engine()?;
+        let structure = self.reconstructed_structure()?;
+        #[cfg(feature = "dependency-equivalence")]
+        if self.equivalence.is_some() {
+            let (_, validity) = self.action_plan(PlanPolicy::default())?;
+            for (slot, expected) in validity {
+                if engine.is_valid(&self.engine_keys[&slot]) != expected {
+                    return Err(Error::EngineInvariant);
                 }
             }
         }
@@ -450,18 +531,37 @@ impl State<SalsaEngine> {
             .lifecycle
             .reclaimed_runs
             .saturating_add(self.admission.reclaim_runs() as u64);
-        self.engine = self.rebuild_engine()?;
-        self.rebuild_structure()?;
+        #[cfg(feature = "dependency-equivalence")]
+        if let Some(eq) = self.equivalence.as_mut() {
+            let before = eq.witnesses.len();
+            eq.witnesses.retain(|key, _| witnesses.contains(key));
+            eq.reclaimed_witnesses = eq
+                .reclaimed_witnesses
+                .saturating_add((before - eq.witnesses.len()) as u64);
+            eq.records.retain(|id, _| live.contains(id));
+            eq.pending.retain(|attempt, _| {
+                matches!(self.attempts.get(attempt), Some(Attempt::Pending(_)))
+            });
+            // Slot floors and mandatory resource roles are never reclaimed.
+        }
+        self.engine = engine;
+        self.structure = structure;
         self.lifecycle.engine_rebuilds = self.lifecycle.engine_rebuilds.saturating_add(1);
         self.lifecycle.collections = self.lifecycle.collections.saturating_add(1);
         Ok(())
     }
+    #[cfg(feature = "persistence-sqlite")]
     pub(crate) fn rebuild_structure(&mut self) -> Result<(), Error> {
+        self.structure = self.reconstructed_structure()?;
+        Ok(())
+    }
+    fn reconstructed_structure(
+        &self,
+    ) -> Result<crate::graph::StructuralGraph<crate::store::Slot>, Error> {
         let mut edges = BTreeMap::new();
         for (slot, id) in &self.latest {
-            let deps = self.records[id]
-                .provenance
-                .effective
+            let deps = self
+                .effective_dependencies(id)?
                 .iter()
                 .filter_map(|d| match d {
                     Dependency::Artifact(a) => Some(a),
@@ -476,9 +576,7 @@ impl State<SalsaEngine> {
                 .collect::<Result<Vec<_>, _>>()?;
             edges.insert(slot.clone(), deps);
         }
-        self.structure =
-            crate::graph::StructuralGraph::from_edges(edges).ok_or(Error::EngineInvariant)?;
-        Ok(())
+        crate::graph::StructuralGraph::from_edges(edges).ok_or(Error::EngineInvariant)
     }
     /// Shared reconstruction for collection and private mutation preparation.
     pub(crate) fn rebuild_engine(&self) -> Result<SalsaEngine, Error> {
@@ -488,31 +586,27 @@ impl State<SalsaEngine> {
             engine.resource_changed(&obs.resource, obs.generation);
         }
         for (slot, key) in &self.engine_keys {
-            engine.replace(key, self.slot_generations[slot], &[]);
+            engine.replace(key, self.engine_epoch(slot), &[]);
         }
         for (slot, id) in &self.latest {
             let mut inputs = Vec::new();
-            for dep in &self.records[id].provenance.effective {
+            for dep in self.effective_dependencies(id)? {
                 inputs.push(match dep {
                     Dependency::Resource(o) => Input::Resource(o.resource.clone(), o.generation),
                     Dependency::Artifact(a) => {
                         let producer = slot_of(&self.records[a].artifact);
                         Input::Computation(
                             self.engine_keys[&producer].clone(),
-                            self.lifecycle.record_generations[a],
+                            self.captured_engine_epoch(id, a)?,
                         )
                     }
                 });
             }
-            engine.replace(
-                &self.engine_keys[slot],
-                self.slot_generations[slot],
-                &inputs,
-            );
+            engine.replace(&self.engine_keys[slot], self.engine_epoch(slot), &inputs);
         }
         Ok(engine)
     }
-    fn statistics(&mut self) -> LifecycleStatistics {
+    pub(crate) fn statistics(&mut self) -> LifecycleStatistics {
         let mut s = LifecycleStatistics::default();
         for a in self.attempts.values() {
             match a {
@@ -555,7 +649,9 @@ impl State<SalsaEngine> {
                         .map(|a| a.phase.len() + ref_bytes(&a.dependency))
                         .sum::<usize>();
             }
-            s.effective_edges += r.provenance.effective.len();
+            s.effective_edges += self
+                .effective_dependencies(&r.artifact.id)
+                .map_or(0, |d| d.len());
         }
         let admission = self.admission.statistics();
         s.provider_runs = admission.0;
@@ -657,7 +753,45 @@ impl State<SalsaEngine> {
             s.capacities
                 .insert(name.into(), CapacityUsage { retained: n, limit });
         }
+        #[cfg(feature = "dependency-equivalence")]
+        if let Some(eq) = &self.equivalence {
+            let usage = eq.statistics();
+            s.logical_payload_bytes = s
+                .logical_payload_bytes
+                .saturating_add(usage.logical_metadata_bytes);
+            s.capacities.insert(
+                "continuity_witnesses".into(),
+                CapacityUsage {
+                    retained: usage.retained_witnesses,
+                    limit: Some(eq.limits.max_witnesses),
+                },
+            );
+            s.capacities.insert(
+                "guard_entries_per_record".into(),
+                CapacityUsage {
+                    retained: eq
+                        .records
+                        .values()
+                        .map(|p| p.guards.len())
+                        .max()
+                        .unwrap_or(0),
+                    limit: Some(eq.limits.max_guard_entries),
+                },
+            );
+        }
         s
+    }
+    fn captured_engine_epoch(&self, owner: &ArtifactId, input: &ArtifactId) -> Result<u64, Error> {
+        #[cfg(feature = "dependency-equivalence")]
+        if self.equivalence.is_some() {
+            return self.captured_continuity_epoch(owner, input);
+        }
+        let _ = owner;
+        self.lifecycle
+            .record_generations
+            .get(input)
+            .copied()
+            .ok_or(Error::EngineInvariant)
     }
 }
 pub(crate) fn ref_bytes(r: &DependencyRef) -> usize {

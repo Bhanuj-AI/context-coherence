@@ -220,6 +220,12 @@ pub enum VersionChange {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum InvalidationReason {
+    #[cfg(feature = "dependency-equivalence")]
+    ContextContinuityChanged {
+        artifact: ArtifactId,
+        observed_epoch: u64,
+        current_epoch: u64,
+    },
     ResourceChanged {
         observed: Observation,
         current: Observation,
