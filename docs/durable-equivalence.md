@@ -1,10 +1,16 @@
-# Experimental Durable Dependency Equivalence
+# Durable Dependency Equivalence
 
-Durable dependency equivalence remains **experimental in v0.2.0**.
-Matching Rust/Python candidate builds expose explicit experimental create/open entrypoints through the existing optional persistence build. Published wheels and provider SPI contracts are unchanged. Source framework injection and explicit LangGraph contracts follow the [existing recovery boundary](framework-equivalence.md#preserve-recovery--lifecycle).
+Durable dependency equivalence extends Co2's dependency tracking and provenance continuity capabilities to persistent authorities using SQLite.
+
+Available through explicit opt-in constructors and the optional persistence build, it preserves immutable execution records, continuity witnesses, revision coordinates and recovery guarantees across process restarts.
+
+In v0.2.0, durable dependency equivalence remains an experimental capability. Existing strict durable authorities retain their established compatibility guarantees.
+
 Bounded process-crash and fault qualification has passed on macOS ARM64/APFS and
-Linux ARM64/ext4 in the existing local VM. Previous strict x86_64 persistence qualification is accepted as supporting evidence for SDK integration; the equivalence-specific native x86_64 campaign was not run. Public release qualification remains separate.
-Existing strict durable authorities keep their format and behavior.
+Linux ARM64/ext4 in the existing local VM. Previous strict x86_64 persistence
+qualification remains supporting evidence; the equivalence-specific native x86_64
+campaign was not run. These results do not establish physical power-loss guarantees.
+Source/framework recovery follows the [existing recovery boundary](framework-equivalence.md#preserve-recovery--lifecycle).
 
 ## Enable Fresh Authorities
 

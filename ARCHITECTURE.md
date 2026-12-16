@@ -379,7 +379,13 @@ Public [benchmark charts](https://co2.bhanuj.ai/benchmarks#dependency-equivalenc
 native source measurements from historical published-wheel cohorts. Curated source-hash
 references identify measured inputs; current main alone does not identify older worktrees.
 
-## Experimental Durable Equivalence
+## Durable Dependency Equivalence
+
+Durable dependency equivalence extends Co2's dependency tracking and provenance continuity capabilities to persistent authorities using SQLite.
+
+Available through explicit opt-in constructors and the optional persistence build, it preserves immutable execution records, continuity witnesses, revision coordinates and recovery guarantees across process restarts.
+
+In v0.2.0, durable dependency equivalence remains an experimental capability. Existing strict durable authorities retain their established compatibility guarantees.
 
 The separate native `experimental-durable-equivalence` build feature and explicit
 fresh/open constructors extend the existing owned-candidate SQLite driver. Strict

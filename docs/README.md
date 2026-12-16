@@ -41,8 +41,13 @@ Use these six categories in order when learning Co2, or go directly to the task 
 Published Python SDK v0.1.1 remains strict. Durable authorities and framework adapters
 have no dependency-equivalence exposure in published wheels. Source framework integration is described in [explicit equivalence](framework-equivalence.md). The v0.2.0 SDK provides [explicit memory and experimental durable APIs](python-sdk.md#configure-dependency-equivalence).
 
-## Experimental Native Persistence
+## Durable Dependency Equivalence
 
-[Durable dependency equivalence](durable-equivalence.md) documents fresh-store
-encoding, atomic mutations, witness-aware collection and explicit recovery readiness.
+Durable dependency equivalence extends Co2's dependency tracking and provenance continuity capabilities to persistent authorities using SQLite.
+
+Available through explicit opt-in constructors and the optional persistence build, it preserves immutable execution records, continuity witnesses, revision coordinates and recovery guarantees across process restarts.
+
+In v0.2.0, durable dependency equivalence remains an experimental capability. Existing strict durable authorities retain their established compatibility guarantees.
+
+[Storage compatibility and recovery](durable-equivalence.md) covers fresh stores, atomic mutations, witness-aware collection and explicit recovery readiness.
 The local source SDK exposes explicit experimental factories through the existing persistence native build. Published wheels and provider SPI contracts are unchanged. The source LangGraph adapter forwards explicit deterministic contracts. Existing strict durable storage is unchanged.

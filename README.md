@@ -225,9 +225,12 @@ Frameworks keep orchestration. Co2 uses the same dependency authority across int
 
 **Maintainer:** [Bhanuj.AI](https://bhanuj.ai) · contact@bhanuj.ai. **License:** [Apache-2.0](LICENSE), with [project attribution](NOTICE) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
-### Experimental Durable Equivalence
+### Durable Dependency Equivalence
 
-Fresh native SQLite authorities can opt into experimental dependency-equivalence
-storage through `experimental-durable-equivalence`. Existing strict stores are not
-converted.  v0.2.0 exposes explicit memory and experimental durable equivalence factories. Published v0.1.1 artifacts remain unchanged; see the [typed API](docs/python-sdk.md#configure-dependency-equivalence).
-See [storage compatibility and recovery requirements](docs/durable-equivalence.md).
+Durable dependency equivalence extends Co2's dependency tracking and provenance continuity capabilities to persistent authorities using SQLite.
+
+Available through explicit opt-in constructors and the optional persistence build, it preserves immutable execution records, continuity witnesses, revision coordinates and recovery guarantees across process restarts.
+
+In v0.2.0, durable dependency equivalence remains an experimental capability. Existing strict durable authorities retain their established compatibility guarantees.
+
+See [storage compatibility and recovery requirements](docs/durable-equivalence.md) and the [typed Python API](docs/python-sdk.md#configure-dependency-equivalence).
