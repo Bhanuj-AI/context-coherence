@@ -1,4 +1,3 @@
-# Reviewed source-distribution inputs. Update deliberately when adding public files.
 .github/ISSUE_TEMPLATE/bug_report.md
 .github/ISSUE_TEMPLATE/coherence_design.md
 .github/ISSUE_TEMPLATE/feature_request.md
@@ -176,6 +175,7 @@ agent_frameworks_tests/google_adk/__init__.py
 agent_frameworks_tests/google_adk/test_adk_lifecycle.py
 agent_frameworks_tests/google_adk/test_google_adk.py
 agent_frameworks_tests/langgraph_tests/__init__.py
+agent_frameworks_tests/langgraph_tests/test_equivalence.py
 agent_frameworks_tests/langgraph_tests/test_integration.py
 agent_frameworks_tests/langgraph_tests/test_langgraph_lifecycle.py
 agent_frameworks_tests/openai_agents/__init__.py
@@ -190,6 +190,7 @@ assets/wordmark-dark.png
 assets/wordmark-light.png
 bindings/python/Cargo.lock
 bindings/python/Cargo.toml
+bindings/python/src/equivalence.rs
 bindings/python/src/lib.rs
 bindings/python/src/provider_bridge.rs
 bindings/python/src/provider_catalog.rs
@@ -204,6 +205,7 @@ deny.toml
 docs/README.md
 docs/api-reference.md
 docs/atomic-evidence-admission.md
+docs/benchmark-inventory.json
 docs/capabilities.md
 docs/claude-agents-integration.md
 docs/concepts.md
@@ -211,7 +213,9 @@ docs/dependency-equivalence.md
 docs/discover.md
 docs/distribution.md
 docs/durable-authorities.md
+docs/durable-equivalence.md
 docs/examples.md
+docs/framework-equivalence.md
 docs/google-adk-integration.md
 docs/installation.md
 docs/known-limitations.md
@@ -240,6 +244,7 @@ docs/use-cases/supply-chain.md
 examples/README.md
 examples/claude_agents_lending.py
 examples/dependency_equivalence.rs
+examples/durable_equivalence_performance.rs
 examples/durable_restart.py
 examples/durable_restart.rs
 examples/google_adk_lending.py
@@ -296,6 +301,7 @@ python/co2/py.typed
 python/co2/runtime.py
 python_tests/test_action_planning.py
 python_tests/test_durable.py
+python_tests/test_equivalence.py
 python_tests/test_hardening.py
 python_tests/test_lifecycle.py
 python_tests/test_parity.py
@@ -319,6 +325,9 @@ src/native_bench.rs
 src/persistence/authority_tests.rs
 src/persistence/codec.rs
 src/persistence/driver.rs
+src/persistence/equivalence.rs
+src/persistence/equivalence_tests.rs
+src/persistence/equivalence_tests/fault_qualification.rs
 src/persistence/mod.rs
 src/persistence/model.rs
 src/persistence/ownership.rs

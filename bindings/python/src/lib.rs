@@ -1,4 +1,5 @@
 //! Private PyO3 bridge. All coherence decisions are made by co2-core.
+mod equivalence;
 mod provider_bridge;
 mod provider_catalog;
 use co2_core as core;
@@ -332,6 +333,16 @@ fn cause<'py>(py: Python<'py>, value: &core::InvalidationCause) -> PyResult<Boun
             .collect::<Vec<_>>(),
     )?;
     match &value.reason {
+        core::InvalidationReason::ContextContinuityChanged {
+            artifact,
+            observed_epoch,
+            current_epoch,
+        } => {
+            d.set_item("kind", "context_continuity_changed")?;
+            d.set_item("artifact", artifact.as_str())?;
+            d.set_item("observed_epoch", observed_epoch)?;
+            d.set_item("current_epoch", current_epoch)?;
+        }
         core::InvalidationReason::ResourceChanged { observed, current } => {
             d.set_item("kind", "resource_changed")?;
             d.set_item("observed", observation(py, observed)?)?;
@@ -586,6 +597,198 @@ struct NativeCoherence {
 }
 #[pymethods]
 impl NativeCoherence {
+    #[staticmethod]
+    #[pyo3(signature=(config=None, limits=(1024,4096)))]
+    fn with_dependency_equivalence(
+        py: Python<'_>,
+        config: Option<Bound<'_, PyDict>>,
+        limits: (usize, usize),
+    ) -> PyResult<Self> {
+        let config = parse_config(config)?;
+        let limits = core::equivalence::EquivalenceLimits {
+            max_witnesses: limits.0,
+            max_guard_entries: limits.1,
+        };
+        let inner = py
+            .detach(|| core::Coherence::with_dependency_equivalence(config, limits))
+            .map_err(|e| equivalence::error(py, e))?;
+        Ok(Self {
+            inner: Arc::new(inner),
+        })
+    }
+    #[staticmethod]
+    #[pyo3(signature=(path,config=None,limits=(1024,4096)))]
+    fn create_durable_with_dependency_equivalence(
+        py: Python<'_>,
+        path: String,
+        config: Option<Bound<'_, PyDict>>,
+        limits: (usize, usize),
+    ) -> PyResult<Self> {
+        #[cfg(feature = "persistence")]
+        {
+            durable_python_runtime(py)?;
+            let config = parse_config(config)?;
+            let limits = core::equivalence::EquivalenceLimits {
+                max_witnesses: limits.0,
+                max_guard_entries: limits.1,
+            };
+            let inner = py
+                .detach(|| {
+                    core::Coherence::create_durable_with_dependency_equivalence(
+                        path, config, limits,
+                    )
+                })
+                .map_err(error)?;
+            Ok(Self {
+                inner: Arc::new(inner),
+            })
+        }
+        #[cfg(not(feature = "persistence"))]
+        {
+            let _ = (py, path, config, limits);
+            Err(PersistenceUnavailableError::new_err(
+                "rebuild with the explicit persistence native feature",
+            ))
+        }
+    }
+    #[staticmethod]
+    fn open_durable_with_dependency_equivalence(py: Python<'_>, path: String) -> PyResult<Self> {
+        #[cfg(feature = "persistence")]
+        {
+            durable_python_runtime(py)?;
+            let inner = py
+                .detach(|| core::Coherence::open_durable_with_dependency_equivalence(path))
+                .map_err(error)?;
+            Ok(Self {
+                inner: Arc::new(inner),
+            })
+        }
+        #[cfg(not(feature = "persistence"))]
+        {
+            let _ = (py, path);
+            Err(PersistenceUnavailableError::new_err(
+                "rebuild with the explicit persistence native feature",
+            ))
+        }
+    }
+    fn acknowledge_durable_equivalence_recovery(&self, py: Python<'_>) -> PyResult<()> {
+        #[cfg(feature = "persistence")]
+        {
+            py.detach(|| self.inner.acknowledge_durable_equivalence_recovery())
+                .map_err(error)
+        }
+        #[cfg(not(feature = "persistence"))]
+        {
+            let _ = py;
+            Err(PersistenceUnavailableError::new_err(
+                "persistence native feature is not enabled",
+            ))
+        }
+    }
+    fn register_mandatory_resource(
+        &self,
+        py: Python<'_>,
+        id: String,
+        version: String,
+    ) -> PyResult<&'static str> {
+        let v = py
+            .detach(|| {
+                self.inner
+                    .register_mandatory_resource(id.into(), version.into())
+            })
+            .map_err(|e| equivalence::error(py, e))?;
+        Ok(match v {
+            core::VersionChange::Registered => "registered",
+            core::VersionChange::Unchanged => "unchanged",
+            core::VersionChange::Changed => "changed",
+        })
+    }
+    // Matches the existing native invocation layout plus frozen contracts.
+    #[allow(clippy::too_many_arguments)]
+    fn begin_contracted<'py>(
+        &self,
+        py: Python<'py>,
+        attempt: String,
+        computation: String,
+        resources: Vec<String>,
+        artifacts: Vec<String>,
+        classifications: (String, String),
+        contracts: Vec<equivalence::ContractInput>,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        let strategy = strategy(&classifications.0)?;
+        let execution = execution(&classifications.1)?;
+        let contracts = equivalence::contracts(contracts)?;
+        let resources = resources.into_iter().map(Into::into).collect::<Vec<_>>();
+        let artifacts = artifacts.into_iter().map(Into::into).collect::<Vec<_>>();
+        let result = py
+            .detach(|| {
+                self.inner.begin_contracted(
+                    attempt.into(),
+                    computation.into(),
+                    &resources,
+                    &artifacts,
+                    strategy,
+                    execution,
+                    &contracts,
+                )
+            })
+            .map_err(|e| equivalence::error(py, e))?;
+        invocation(py, &result)
+    }
+    fn assess_reuse<'py>(&self, py: Python<'py>, artifact: String) -> PyResult<Bound<'py, PyDict>> {
+        let v = py
+            .detach(|| self.inner.assess_reuse(&artifact.into()))
+            .map_err(|e| equivalence::error(py, e))?;
+        equivalence::assessment(py, &v)
+    }
+    fn reconcile_reuse<'py>(
+        &self,
+        py: Python<'py>,
+        artifact: String,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        let v = py
+            .detach(|| self.inner.reconcile_reuse(&artifact.into()))
+            .map_err(|e| equivalence::error(py, e))?;
+        equivalence::outcome(py, &v)
+    }
+    fn current_validity<'py>(
+        &self,
+        py: Python<'py>,
+        artifact: String,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        let v = py
+            .detach(|| self.inner.current_validity(&artifact.into()))
+            .map_err(|e| equivalence::error(py, e))?;
+        equivalence::current(py, &v)
+    }
+    fn continuity_witness<'py>(
+        &self,
+        py: Python<'py>,
+        artifact: String,
+        epoch: u64,
+    ) -> PyResult<Option<Bound<'py, PyDict>>> {
+        let v = py
+            .detach(|| self.inner.continuity_witness(&artifact.into(), epoch))
+            .map_err(|e| equivalence::error(py, e))?;
+        v.as_ref().map(|w| equivalence::witness(py, w)).transpose()
+    }
+    fn equivalence_statistics<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let v = py
+            .detach(|| self.inner.equivalence_statistics())
+            .map_err(|e| equivalence::error(py, e))?;
+        equivalence::statistics(py, &v)
+    }
+    fn collect_with_witness_budget<'py>(
+        &self,
+        py: Python<'py>,
+        maximum: usize,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        let v = py
+            .detach(|| self.inner.collect_with_witness_budget(maximum))
+            .map_err(error)?;
+        statistics(py, &v)
+    }
+
     #[new]
     #[pyo3(signature=(config=None))]
     fn new(config: Option<Bound<'_, PyDict>>) -> PyResult<Self> {
@@ -1063,6 +1266,7 @@ fn _native(py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(bounded_lifecycle_config, m)?)?;
     m.add_class::<NativeContext>()?;
     provider_bridge::register(m)?;
+    equivalence::register(m)?;
     provider_catalog::register(m)?;
     macro_rules! add_exceptions { ($($name:ident),+ $(,)?) => { $(m.add(stringify!($name), py.get_type::<$name>())?;)+ }; }
     add_exceptions!(

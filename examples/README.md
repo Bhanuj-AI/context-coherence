@@ -1,8 +1,8 @@
-# Python examples
+# Python Examples
 
 These examples use synthetic inputs to show how a host application records context, publishes artifacts, inspects plans and decides what to run. Co2 does not fetch source values, schedule work, validate model output, or authorize external actions. The host must provide truthful versions, complete accessible inputs, correct trusted declarations and any required authorization.
 
-## Start here
+## Start Here
 
 From the repository root, create and activate a Python environment and install Co2 using the [installation guide](../docs/installation.md). A compatible base wheel is enough for the first three commands; framework examples need the corresponding optional extra. Python extras cannot add native features missing from a wheel.
 
@@ -18,11 +18,11 @@ python examples/lending.py
 
 Each file has a runnable command, prerequisites and expected behavior in its opening docstring. For example, inspect a file directly or run `python examples/strategy_comparison.py --help`.
 
-## Explore further
+## Explore Further
 
 | Goal | Example | Prerequisite | What to look for |
 | --- | --- | --- | --- |
-| Integrate graph routing | `langgraph_lending.py` | `langgraph` extra | Eligibility and recommendation execute twice; credit once. |
+| Integrate graph routing | `langgraph_lending.py` | `langgraph` extra | Strict: eligibility/recommendation twice, credit once. Source `--equivalence`: recommendation once, strict report twice, explicit witness reconciliation. |
 | Integrate agent frameworks | `openai_agents_lending.py`, `google_adk_lending.py`, `claude_agents_lending.py` | Respective framework extra | Mock by default; explicit `--live` requests an external provider and requires credentials. Claude mock replaces its SDK execution boundary. |
 | Compare model workflows | `llm_lending.py` | `llm-example` extra | `--provider mock` is local; `--provider openai` is an explicit live request. |
 | Test durable restart | `durable_restart.py` | Persistence-enabled native build | Planning waits for host source reconciliation after reopen. |
@@ -32,3 +32,16 @@ Each file has a runnable command, prerequisites and expected behavior in its ope
 | Run live scenario | `use_cases/live.py loan-assessment --live` | Backend dependencies and credentials | Synthetic prompts are sent to a provider and may incur charges; tools and external actions are disabled. |
 
 Use `python examples/use_cases/run.py --help` for scenario choices. Measurements depend on the workload and environment; they are not a production performance guarantee. Consult [Build](../docs/examples.md), [installation](../docs/installation.md) and the framework/provider guides for setup and operational boundaries.
+
+## Reuse Equal Values
+
+`python examples/lending.py --equivalence` extends the synthetic lending workflow with
+trusted ExactBytes and ArtifactVersion inputs. It prints actual execution counts,
+continuity support, mandatory-control rejection, human revalidation and funding
+escalation. The original three-strategy demonstration remains the default invocation.
+
+For optional durable recovery, build the source SDK with the `persistence` native
+feature, create an owner-controlled directory (`mkdir -m 700 ./owned-state`), and run
+`python examples/lending.py --durable ./owned-state/authority.db` with a fresh path.
+It also demonstrates witness collection and explicit readiness; no automatic replay
+or real financial action occurs. See [SDK contracts](../docs/python-sdk.md#configure-dependency-equivalence).

@@ -39,7 +39,7 @@ fn exact_u64(v: Vec<u8>) -> Result<u64> {
     })?))
 }
 fn sections(image: &DomainImage) -> Result<Vec<(&'static str, Vec<u8>)>> {
-    Ok(vec![
+    let sections = vec![
         ("resources", codec::encode(&image.resources)?),
         ("computations", codec::encode(&image.computations)?),
         ("slots", codec::encode(&image.slots)?),
@@ -50,7 +50,16 @@ fn sections(image: &DomainImage) -> Result<Vec<(&'static str, Vec<u8>)>> {
         ("workloads", codec::encode(&image.workloads)?),
         ("workload_counter", codec::encode(&image.next_workload)?),
         ("executions", codec::encode(&image.executions)?),
-    ])
+    ];
+    #[cfg(feature = "dependency-equivalence")]
+    let sections = {
+        let mut sections = sections;
+        if let Some(eq) = &image.equivalence {
+            sections.push(("equivalence", codec::encode(&(1u64, eq.clone()))?));
+        }
+        sections
+    };
+    Ok(sections)
 }
 impl SqliteFoundation {
     pub(crate) fn raw(&self) -> &Connection {
@@ -79,7 +88,13 @@ impl SqliteFoundation {
         tx.execute_batch(SECTIONS)?;
         tx.pragma_update(None, "application_id", APP_ID)?;
         tx.pragma_update(None, "user_version", SCHEMA_VERSION as i64)?;
-        Self::write(&tx, image, None)?;
+        Self::write(
+            &tx,
+            image,
+            None,
+            #[cfg(test)]
+            None,
+        )?;
         tx.commit()?;
         Ok(Self {
             connection,
@@ -164,6 +179,7 @@ impl SqliteFoundation {
         c: &Connection,
         image: &DomainImage,
         previous: Option<&DomainImage>,
+        #[cfg(test)] pause_point: Option<&str>,
     ) -> Result<(u64, usize)> {
         let serialization = std::time::Instant::now();
         let section_data = sections(image)?
@@ -180,6 +196,8 @@ impl SqliteFoundation {
                     "workloads" => old.workloads != image.workloads,
                     "workload_counter" => old.next_workload != image.next_workload,
                     "executions" => old.executions != image.executions,
+                    #[cfg(feature = "dependency-equivalence")]
+                    "equivalence" => old.equivalence != image.equivalence,
                     _ => unreachable!("private section inventory"),
                 })
             })
@@ -192,7 +210,7 @@ impl SqliteFoundation {
             "INSERT OR REPLACE INTO foundation_meta VALUES(1,?,?,?,?,?,?,?,?)",
             params![
                 SCHEMA_VERSION as i64,
-                RECORD_CODEC as i64,
+                image.record_codec() as i64,
                 IDENTITY_CODEC as i64,
                 i.namespace.as_slice(),
                 i.boot.to_be_bytes().as_slice(),
@@ -206,6 +224,10 @@ impl SqliteFoundation {
                 "INSERT OR REPLACE INTO foundation_sections VALUES(?,?,?)",
                 params![name, data, checksum(&data).as_slice()],
             )?;
+            #[cfg(test)]
+            if let Some(point) = pause_point {
+                crate::persistence::driver::crash_pause(point);
+            }
         }
         Ok((elapsed, bytes))
     }
@@ -219,7 +241,9 @@ impl SqliteFoundation {
         Self::schema(c)?;
         let row=c.query_row("SELECT schema_version,record_codec,identity_codec,namespace,boot,revision,memory_scope,image_digest FROM foundation_meta WHERE id=1",[],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,i64>(1)?,r.get::<_,i64>(2)?,r.get::<_,Vec<u8>>(3)?,r.get::<_,Vec<u8>>(4)?,r.get::<_,Vec<u8>>(5)?,r.get::<_,Vec<u8>>(6)?,r.get::<_,Vec<u8>>(7)?)))?;
         if row.0 != SCHEMA_VERSION as i64
-            || ![1, RECORD_CODEC as i64].contains(&row.1)
+            || !([1, RECORD_CODEC as i64].contains(&row.1)
+                || (cfg!(feature = "experimental-durable-equivalence")
+                    && row.1 == EQUIVALENCE_RECORD_CODEC as i64))
             || row.2 != IDENTITY_CODEC as i64
         {
             return Err(FoundationError::Unsupported("schema/record/identity codec"));
@@ -237,7 +261,9 @@ impl SqliteFoundation {
             })?
             .collect::<std::result::Result<std::collections::BTreeMap<_, _>, _>>()?;
         require(
-            rows.len() == NAMES.len() && NAMES.iter().all(|k| rows.contains_key(*k)),
+            rows.len() == NAMES.len() + usize::from(row.1 == EQUIVALENCE_RECORD_CODEC as i64)
+                && NAMES.iter().all(|k| rows.contains_key(*k))
+                && (row.1 != EQUIVALENCE_RECORD_CODEC as i64 || rows.contains_key("equivalence")),
             "section inventory",
         )?;
         let rows = rows
@@ -251,6 +277,15 @@ impl SqliteFoundation {
             })
             .collect::<Result<std::collections::BTreeMap<_, _>>>()?;
         let i = DomainImage {
+            #[cfg(feature = "dependency-equivalence")]
+            equivalence: if row.1 == EQUIVALENCE_RECORD_CODEC as i64 {
+                let (version, eq): (u64, crate::equivalence::EquivalenceState) =
+                    codec::decode(&rows["equivalence"])?;
+                require(version == 1, "equivalence section version")?;
+                Some(eq)
+            } else {
+                None
+            },
             identity: IdentityContext {
                 namespace: row
                     .3
@@ -321,6 +356,8 @@ impl SqliteFoundation {
                 && image.identity.captured_memory_scope == previous.identity.captured_memory_scope,
             "checkpoint identity lineage",
         )?;
+        #[cfg(feature = "dependency-equivalence")]
+        super::equivalence::transition(&previous, image)?;
         for (id, r) in &previous.records {
             if let Some(next) = image.records.get(id) {
                 require(next == r, "immutable history rewrite")?;
@@ -391,7 +428,21 @@ impl SqliteFoundation {
                 && image.next_workload >= previous.next_workload,
             "replay/order/workload floor regression",
         )?;
-        let (serialization_ns, bytes) = Self::write(&tx, image, Some(&previous))?;
+        let (serialization_ns, bytes) = Self::write(
+            &tx,
+            image,
+            Some(&previous),
+            #[cfg(test)]
+            if self.pause_enabled {
+                Some(if self.recovering {
+                    "during_recovery_sections"
+                } else {
+                    "during_sections"
+                })
+            } else {
+                None
+            },
+        )?;
         self.serialization_ns = serialization_ns;
         self.logical_write_bytes = bytes;
         self.journal_bytes = tx

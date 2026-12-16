@@ -1,0 +1,3369 @@
+{
+  "schema": "co2-public-benchmark-inventory/1",
+  "release_context": "proposed 0.2.0, unpublished",
+  "data_policy": "Existing accepted aggregate observations; no campaigns regenerated; original cohort versions and hashes preserved.",
+  "comparison_policy": "Ratios/estimates remain local to matching workloads and measurement boundaries. No pooled trials or compound speedup.",
+  "cohorts": [
+    {
+      "id": "selective-recomputation",
+      "version": "published 0.1.0 wheel",
+      "environment": {
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "architecture": "arm64",
+        "python": "3.14.6",
+        "cpu": "Apple M5 Pro",
+        "logical_cores": 18,
+        "memory_bytes": 68719476736,
+        "wheel_filename": "context_coherence-0.1.0-cp314-cp314-macosx_11_0_arm64.whl",
+        "wheel_sha256": "277ebddfc0708d991858d9903a0f08c0ad6e8b904dfb68a6f91e4acbf025ac0d"
+      },
+      "trial_count_per_configuration": 5,
+      "configuration_counts": {
+        "break_even_configurations": 26,
+        "concurrency_configurations": 28,
+        "omitted_A_configurations": 118,
+        "unsupported_durable_configurations": 28,
+        "full_A_execution_only_lower_bound_hours": 95.00095333333334
+      },
+      "workload_parameters": {
+        "independent_trials": 5,
+        "trial_variability": "min/median/max, not confidence intervals",
+        "quantile": "nearest-rank p95/p99; median p50; trial quantiles not pooled",
+        "load_model": "closed-loop fixed-count",
+        "operations_per_concurrency_trial": 2048,
+        "cpu_kernel_rounds": 8744,
+        "simulated_io_ms": 1,
+        "sdk_warmup_operations": 16,
+        "cpu_kernel_warmup_calls": 8,
+        "planning_frequency_operations": 32,
+        "collection_frequency_operations": 128,
+        "topology_profiles": {
+          "branches": {
+            "maximum_branch_nodes": 32
+          },
+          "fanout": {
+            "group_nodes": 100
+          },
+          "diamonds": {
+            "group_nodes": 4
+          }
+        },
+        "native_lock_wait_available": false,
+        "host_lock_wait_is_native_lock_wait": false,
+        "A_execution_cost": "Requested simulated per-node latency; measured execution includes sleep overshoot and deterministic hashing.",
+        "A_timing": "Resource updates, planning, routing assertions, capture, host work and publication included; initial construction and final full oracle excluded.",
+        "whole_process_cpu_is_approximate_including_executor_setup": true,
+        "planner_assignment_is_uniform_across_workers": false,
+        "plain_host_guarantees_equivalent": false
+      },
+      "baseline": "Full Co2 recomputation; plain host baseline separately labelled and has different guarantees.",
+      "measurement_boundary": "Resource updates, planning, routing assertions, capture, host work and publication included; initial construction and final full oracle excluded.",
+      "aggregate_sha256": "72d2da9f8b7adf594a5783c00bbfa21e9a6771855cdb2b9d857101cde259b72b",
+      "observations": [
+        {
+          "size": 1000,
+          "topology": "branches",
+          "requested_percent": 0,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 348.78038881143453,
+            "min": 345.15507355984624,
+            "max": 350.23931660802947,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 329.5751669352592,
+            "min": 326.6082606711934,
+            "max": 332.71835517706245,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "branches",
+          "requested_percent": 1,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 3.2,
+            "min": 3.2,
+            "max": 3.2,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 3.125,
+            "min": 3.125,
+            "max": 3.125,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 28.883094756446084,
+            "min": 28.63076184350175,
+            "max": 29.074973973982125,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 27.339086038284,
+            "min": 27.137001189978452,
+            "max": 27.456579417488378,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "branches",
+          "requested_percent": 1,
+          "cost_ms": 10,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 3.2,
+            "min": 3.2,
+            "max": 3.2,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 3.125,
+            "min": 3.125,
+            "max": 3.125,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 30.90609508986483,
+            "min": 30.503922268135057,
+            "max": 31.403849653152832,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 30.435009810390934,
+            "min": 30.268874020824317,
+            "max": 31.179994294063167,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "branches",
+          "requested_percent": 5,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 6.4,
+            "min": 6.4,
+            "max": 6.4,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 6.25,
+            "min": 6.25,
+            "max": 6.25,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 15.084335237399582,
+            "min": 14.927315514481894,
+            "max": 15.173092311911082,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 14.258789731589331,
+            "min": 14.128551644550376,
+            "max": 14.412778369742878,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "branches",
+          "requested_percent": 10,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 12.8,
+            "min": 12.8,
+            "max": 12.8,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 12.5,
+            "min": 12.5,
+            "max": 12.5,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 7.69272273536208,
+            "min": 7.673550668686576,
+            "max": 7.711990855529548,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 7.260891807096359,
+            "min": 7.246715774103088,
+            "max": 7.278772993243345,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "branches",
+          "requested_percent": 25,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 25.6,
+            "min": 25.6,
+            "max": 25.6,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 25.0,
+            "min": 25.0,
+            "max": 25.0,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 3.8687312818119226,
+            "min": 3.860372951067081,
+            "max": 3.8728692324788563,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 3.658401640561521,
+            "min": 3.6450506205121176,
+            "max": 3.6640826789367757,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "branches",
+          "requested_percent": 50,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 51.2,
+            "min": 48.8,
+            "max": 51.2,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 50.0,
+            "min": 50.0,
+            "max": 50.0,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 1.9448168399786472,
+            "min": 1.9435771859879571,
+            "max": 2.0640661626923134,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 1.8387223982006653,
+            "min": 1.8356633241160256,
+            "max": 1.9716670905971942,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "branches",
+          "requested_percent": 75,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 74.4,
+            "min": 74.4,
+            "max": 76.8,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 75.0,
+            "min": 75.0,
+            "max": 75.0,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 1.3342520093861947,
+            "min": 1.2965709465163,
+            "max": 1.3370526388896682,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 1.2612283145963221,
+            "min": 1.217670096059559,
+            "max": 1.2644598565047231,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "branches",
+          "requested_percent": 100,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 100.0,
+            "min": 100.0,
+            "max": 100.0,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 100.0,
+            "min": 100.0,
+            "max": 100.0,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 0.9978046022531991,
+            "min": 0.995954480685359,
+            "max": 1.004862818872449,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 0.9436703192654078,
+            "min": 0.9414711296827054,
+            "max": 0.9453926126974723,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "diamonds",
+          "requested_percent": 0,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 341.6435450603142,
+            "min": 338.12265196554426,
+            "max": 344.475839351466,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 321.4044247078112,
+            "min": 316.70051683633517,
+            "max": 323.72699376884697,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "diamonds",
+          "requested_percent": 1,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 1.2,
+            "min": 1.2,
+            "max": 1.2,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 1.2,
+            "min": 1.2,
+            "max": 1.2,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 67.37763968878195,
+            "min": 66.0609269346553,
+            "max": 67.90527181092467,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 63.324387464851675,
+            "min": 62.407014643301494,
+            "max": 63.75627373524845,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "diamonds",
+          "requested_percent": 5,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 5.2,
+            "min": 5.2,
+            "max": 5.2,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 5.2,
+            "min": 5.2,
+            "max": 5.2,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 18.25328882241823,
+            "min": 18.23452071809536,
+            "max": 18.326087485752037,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 17.29603746762531,
+            "min": 17.148425740574204,
+            "max": 17.363921512484158,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "diamonds",
+          "requested_percent": 10,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 10.0,
+            "min": 10.0,
+            "max": 10.0,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 10.0,
+            "min": 10.0,
+            "max": 10.0,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 9.784708109614915,
+            "min": 9.757199015927036,
+            "max": 9.797387894682132,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 9.258274327179649,
+            "min": 9.230944448891561,
+            "max": 9.27184703033808,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "diamonds",
+          "requested_percent": 25,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 25.2,
+            "min": 25.2,
+            "max": 25.2,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 25.2,
+            "min": 25.2,
+            "max": 25.2,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 3.9294490850876,
+            "min": 3.924973579684058,
+            "max": 3.9633076586014333,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 3.724365781055961,
+            "min": 3.711999759866218,
+            "max": 3.752468465968223,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "diamonds",
+          "requested_percent": 50,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 50.0,
+            "min": 50.0,
+            "max": 50.0,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 50.0,
+            "min": 50.0,
+            "max": 50.0,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 1.98898304897361,
+            "min": 1.9819244670157745,
+            "max": 1.9944830076547573,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 1.8830862171474756,
+            "min": 1.879530679268484,
+            "max": 1.8846975137499777,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "diamonds",
+          "requested_percent": 75,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 75.2,
+            "min": 75.2,
+            "max": 75.2,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 75.2,
+            "min": 75.2,
+            "max": 75.2,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 1.3256661838639736,
+            "min": 1.311987465647431,
+            "max": 1.3496828977499198,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 1.2564997454626359,
+            "min": 1.238545500423275,
+            "max": 1.2697854972534026,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "diamonds",
+          "requested_percent": 100,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 100.0,
+            "min": 100.0,
+            "max": 100.0,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 100.0,
+            "min": 100.0,
+            "max": 100.0,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 0.9986931967500507,
+            "min": 0.9868837566259111,
+            "max": 1.0023748703546094,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 0.9405347361866286,
+            "min": 0.9324986663565606,
+            "max": 0.9481372516350733,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "fanout",
+          "requested_percent": 0,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 342.13842282955477,
+            "min": 326.09709854379037,
+            "max": 347.51749880984266,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 321.3448437519873,
+            "min": 312.98970410308965,
+            "max": 324.63691782656286,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "fanout",
+          "requested_percent": 1,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 10.0,
+            "min": 10.0,
+            "max": 10.0,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 10.0,
+            "min": 10.0,
+            "max": 10.0,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 9.798806525215698,
+            "min": 9.792796978551605,
+            "max": 9.831423332872346,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 9.289531190939414,
+            "min": 9.238539737937835,
+            "max": 9.312721735610188,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "fanout",
+          "requested_percent": 5,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 10.0,
+            "min": 10.0,
+            "max": 10.0,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 10.0,
+            "min": 10.0,
+            "max": 10.0,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 9.790012802922186,
+            "min": 9.740541822727218,
+            "max": 9.805039599340072,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 9.288322754915166,
+            "min": 9.24825421905832,
+            "max": 9.302923622619726,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "fanout",
+          "requested_percent": 10,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 10.0,
+            "min": 10.0,
+            "max": 10.0,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 10.0,
+            "min": 10.0,
+            "max": 10.0,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 9.801886326737431,
+            "min": 9.773464052457985,
+            "max": 9.835429824184285,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 9.310209756354443,
+            "min": 9.273904069719158,
+            "max": 9.315114065931109,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "fanout",
+          "requested_percent": 25,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 30.0,
+            "min": 30.0,
+            "max": 30.0,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 30.0,
+            "min": 30.0,
+            "max": 30.0,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 3.3090234837331933,
+            "min": 3.2920560803837886,
+            "max": 3.3126714298140922,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 3.140002179994823,
+            "min": 3.132983495036595,
+            "max": 3.145854487440633,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "fanout",
+          "requested_percent": 50,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 50.0,
+            "min": 50.0,
+            "max": 50.0,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 50.0,
+            "min": 50.0,
+            "max": 50.0,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 1.9927939879896301,
+            "min": 1.9877506592901555,
+            "max": 1.993394655323549,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 1.889493092120369,
+            "min": 1.8891423063330242,
+            "max": 1.8942156010543583,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "fanout",
+          "requested_percent": 75,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 80.0,
+            "min": 80.0,
+            "max": 80.0,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 80.0,
+            "min": 80.0,
+            "max": 80.0,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 1.2488734048699732,
+            "min": 1.2468971522198258,
+            "max": 1.2489877229380002,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 1.1839264579034166,
+            "min": 1.1806425534080065,
+            "max": 1.1861772612072587,
+            "trials": 5
+          }
+        },
+        {
+          "size": 1000,
+          "topology": "fanout",
+          "requested_percent": 100,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 100.0,
+            "min": 100.0,
+            "max": 100.0,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 100.0,
+            "min": 100.0,
+            "max": 100.0,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 0.999137769552382,
+            "min": 0.9965938921587744,
+            "max": 1.0004398275501676,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 0.9473212920689186,
+            "min": 0.9412846030980057,
+            "max": 0.9484613568903834,
+            "trials": 5
+          }
+        },
+        {
+          "size": 10000,
+          "topology": "branches",
+          "requested_percent": 1,
+          "cost_ms": 1,
+          "trials": 5,
+          "actual_affected_percent": {
+            "median": 1.28,
+            "min": 1.28,
+            "max": 1.28,
+            "trials": 5
+          },
+          "actual_source_percent": {
+            "median": 1.2779552715654952,
+            "min": 1.2779552715654952,
+            "max": 1.2779552715654952,
+            "trials": 5
+          },
+          "speedup_co2_full_over_selective": {
+            "median": 64.39964653163813,
+            "min": 63.35324360851044,
+            "max": 64.86015691538482,
+            "trials": 5
+          },
+          "speedup_host_full_over_selective": {
+            "median": 57.547638063965564,
+            "min": 57.2876057175017,
+            "max": 58.25863388547259,
+            "trials": 5
+          }
+        }
+      ],
+      "limitations": [
+        "Native macOS ARM64 only; no Linux extrapolation.",
+        "Published base wheel has no durable native feature; no in-memory/durable comparison measured.",
+        "100 ms has pilot evidence only, no five-trial full/selective comparison; most 10,000-node/cost combinations are explicitly unmeasured.",
+        "Five trials and finite closed-loop load do not establish significance, open-loop service capacity or production SLAs.",
+        "Host resource coordination, CPython GIL, native operations and OS scheduling all contribute to latency; native mutex wait cannot be isolated.",
+        "RSS includes process warmup/setup and result buffers; the plain-host harness imports the SDK but performs no authority operations.",
+        "Graphs and host version contracts are trusted synthetic workloads, not runtime isolation or stronger dependency assurance."
+      ],
+      "publication_review_required": true
+    },
+    {
+      "id": "native-dependency-equivalence",
+      "version": "historical native preliminary build",
+      "environment": {
+        "cpu": "Apple M5 Pro",
+        "os": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "architecture": "arm64",
+        "rust": "rustc 1.95.0 (59807616e 2026-04-14)"
+      },
+      "trials": 198,
+      "trial_count_per_configuration": 3,
+      "baseline": "strict, equivalence-enabled strict, ExactBytes",
+      "measurement_boundary": "Refresh-cycle work; graph setup and final diagnostics separate. Instrumented allocator/test-oracle build.",
+      "aggregate_sha256": "36d94800b7630d5adce8259b62f70cc505c736139a92e9c56f0650e5181a7253",
+      "observations": [
+        {
+          "case": "baseline",
+          "mode": "strict",
+          "trials": 3,
+          "nodes": 32,
+          "depth": 32,
+          "fanin": 1,
+          "fanout_max": 1,
+          "work_us": 0,
+          "workers": 1,
+          "graph_elapsed_ms": 21.428124,
+          "cycle_p50_ms": 0.873541,
+          "cycle_p95_ms": 1.044041,
+          "cycle_p99_ms": 1.109167,
+          "executions": 768,
+          "avoided": 0,
+          "before_records": 160,
+          "after_records": 32,
+          "before_witnesses": 0,
+          "after_witnesses": 0,
+          "after_logical_bytes": 16570,
+          "after_heap_bytes": 235079,
+          "peak_heap_bytes": 474237,
+          "rss_after_bytes": 4358144
+        },
+        {
+          "case": "baseline",
+          "mode": "enabled-strict",
+          "trials": 3,
+          "nodes": 32,
+          "depth": 32,
+          "fanin": 1,
+          "fanout_max": 1,
+          "work_us": 0,
+          "workers": 1,
+          "graph_elapsed_ms": 121.261957,
+          "cycle_p50_ms": 4.903125,
+          "cycle_p95_ms": 5.702083,
+          "cycle_p99_ms": 5.8455,
+          "executions": 768,
+          "avoided": 0,
+          "before_records": 160,
+          "after_records": 32,
+          "before_witnesses": 0,
+          "after_witnesses": 0,
+          "after_logical_bytes": 27942,
+          "after_heap_bytes": 324395,
+          "peak_heap_bytes": 943837,
+          "rss_after_bytes": 5144576
+        },
+        {
+          "case": "baseline",
+          "mode": "exact",
+          "trials": 3,
+          "nodes": 32,
+          "depth": 32,
+          "fanin": 1,
+          "fanout_max": 1,
+          "work_us": 0,
+          "workers": 1,
+          "graph_elapsed_ms": 87.607418,
+          "cycle_p50_ms": 3.616667,
+          "cycle_p95_ms": 4.005167,
+          "cycle_p99_ms": 4.108458,
+          "executions": 24,
+          "avoided": 744,
+          "before_records": 37,
+          "after_records": 33,
+          "before_witnesses": 155,
+          "after_witnesses": 31,
+          "after_logical_bytes": 24061,
+          "after_heap_bytes": 250243,
+          "peak_heap_bytes": 404856,
+          "rss_after_bytes": 4472832
+        },
+        {
+          "case": "work-25us",
+          "mode": "strict",
+          "trials": 3,
+          "nodes": 32,
+          "depth": 32,
+          "fanin": 1,
+          "fanout_max": 1,
+          "work_us": 25,
+          "workers": 1,
+          "graph_elapsed_ms": 40.160415,
+          "cycle_p50_ms": 1.65575,
+          "cycle_p95_ms": 1.799542,
+          "cycle_p99_ms": 1.942167,
+          "executions": 768,
+          "avoided": 0,
+          "before_records": 160,
+          "after_records": 32,
+          "before_witnesses": 0,
+          "after_witnesses": 0,
+          "after_logical_bytes": 16570,
+          "after_heap_bytes": 235079,
+          "peak_heap_bytes": 474237,
+          "rss_after_bytes": 4358144
+        },
+        {
+          "case": "work-25us",
+          "mode": "enabled-strict",
+          "trials": 3,
+          "nodes": 32,
+          "depth": 32,
+          "fanin": 1,
+          "fanout_max": 1,
+          "work_us": 25,
+          "workers": 1,
+          "graph_elapsed_ms": 133.580463,
+          "cycle_p50_ms": 5.545959,
+          "cycle_p95_ms": 6.013125,
+          "cycle_p99_ms": 6.17825,
+          "executions": 768,
+          "avoided": 0,
+          "before_records": 160,
+          "after_records": 32,
+          "before_witnesses": 0,
+          "after_witnesses": 0,
+          "after_logical_bytes": 27942,
+          "after_heap_bytes": 324395,
+          "peak_heap_bytes": 943837,
+          "rss_after_bytes": 5111808
+        },
+        {
+          "case": "work-25us",
+          "mode": "exact",
+          "trials": 3,
+          "nodes": 32,
+          "depth": 32,
+          "fanin": 1,
+          "fanout_max": 1,
+          "work_us": 25,
+          "workers": 1,
+          "graph_elapsed_ms": 90.724084,
+          "cycle_p50_ms": 3.706834,
+          "cycle_p95_ms": 4.070916,
+          "cycle_p99_ms": 4.331958,
+          "executions": 24,
+          "avoided": 744,
+          "before_records": 37,
+          "after_records": 33,
+          "before_witnesses": 155,
+          "after_witnesses": 31,
+          "after_logical_bytes": 24061,
+          "after_heap_bytes": 250243,
+          "peak_heap_bytes": 404856,
+          "rss_after_bytes": 4472832
+        },
+        {
+          "case": "work-100us",
+          "mode": "strict",
+          "trials": 3,
+          "nodes": 32,
+          "depth": 32,
+          "fanin": 1,
+          "fanout_max": 1,
+          "work_us": 100,
+          "workers": 1,
+          "graph_elapsed_ms": 97.429251,
+          "cycle_p50_ms": 4.027958,
+          "cycle_p95_ms": 4.241167,
+          "cycle_p99_ms": 4.357708,
+          "executions": 768,
+          "avoided": 0,
+          "before_records": 160,
+          "after_records": 32,
+          "before_witnesses": 0,
+          "after_witnesses": 0,
+          "after_logical_bytes": 16570,
+          "after_heap_bytes": 235079,
+          "peak_heap_bytes": 474237,
+          "rss_after_bytes": 4341760
+        },
+        {
+          "case": "work-100us",
+          "mode": "enabled-strict",
+          "trials": 3,
+          "nodes": 32,
+          "depth": 32,
+          "fanin": 1,
+          "fanout_max": 1,
+          "work_us": 100,
+          "workers": 1,
+          "graph_elapsed_ms": 190.110377,
+          "cycle_p50_ms": 7.900958,
+          "cycle_p95_ms": 8.495375,
+          "cycle_p99_ms": 8.500792,
+          "executions": 768,
+          "avoided": 0,
+          "before_records": 160,
+          "after_records": 32,
+          "before_witnesses": 0,
+          "after_witnesses": 0,
+          "after_logical_bytes": 27942,
+          "after_heap_bytes": 324395,
+          "peak_heap_bytes": 943837,
+          "rss_after_bytes": 5128192
+        },
+        {
+          "case": "work-100us",
+          "mode": "exact",
+          "trials": 3,
+          "nodes": 32,
+          "depth": 32,
+          "fanin": 1,
+          "fanout_max": 1,
+          "work_us": 100,
+          "workers": 1,
+          "graph_elapsed_ms": 94.747418,
+          "cycle_p50_ms": 3.711333,
+          "cycle_p95_ms": 4.514667,
+          "cycle_p99_ms": 4.545125,
+          "executions": 24,
+          "avoided": 744,
+          "before_records": 37,
+          "after_records": 33,
+          "before_witnesses": 155,
+          "after_witnesses": 31,
+          "after_logical_bytes": 24061,
+          "after_heap_bytes": 250243,
+          "peak_heap_bytes": 404856,
+          "rss_after_bytes": 4489216
+        },
+        {
+          "case": "work-500us",
+          "mode": "strict",
+          "trials": 3,
+          "nodes": 32,
+          "depth": 32,
+          "fanin": 1,
+          "fanout_max": 1,
+          "work_us": 500,
+          "workers": 1,
+          "graph_elapsed_ms": 404.773998,
+          "cycle_p50_ms": 16.839583,
+          "cycle_p95_ms": 17.038042,
+          "cycle_p99_ms": 17.057792,
+          "executions": 768,
+          "avoided": 0,
+          "before_records": 160,
+          "after_records": 32,
+          "before_witnesses": 0,
+          "after_witnesses": 0,
+          "after_logical_bytes": 16570,
+          "after_heap_bytes": 235079,
+          "peak_heap_bytes": 474237,
+          "rss_after_bytes": 4292608
+        },
+        {
+          "case": "work-500us",
+          "mode": "enabled-strict",
+          "trials": 3,
+          "nodes": 32,
+          "depth": 32,
+          "fanin": 1,
+          "fanout_max": 1,
+          "work_us": 500,
+          "workers": 1,
+          "graph_elapsed_ms": 496.578334,
+          "cycle_p50_ms": 20.661709,
+          "cycle_p95_ms": 21.130084,
+          "cycle_p99_ms": 21.196417,
+          "executions": 768,
+          "avoided": 0,
+          "before_records": 160,
+          "after_records": 32,
+          "before_witnesses": 0,
+          "after_witnesses": 0,
+          "after_logical_bytes": 27942,
+          "after_heap_bytes": 324395,
+          "peak_heap_bytes": 943837,
+          "rss_after_bytes": 5128192
+        },
+        {
+          "case": "work-500us",
+          "mode": "exact",
+          "trials": 3,
+          "nodes": 32,
+          "depth": 32,
+          "fanin": 1,
+          "fanout_max": 1,
+          "work_us": 500,
+          "workers": 1,
+          "graph_elapsed_ms": 99.430378,
+          "cycle_p50_ms": 4.143458,
+          "cycle_p95_ms": 4.469,
+          "cycle_p99_ms": 4.475334,
+          "executions": 24,
+          "avoided": 744,
+          "before_records": 37,
+          "after_records": 33,
+          "before_witnesses": 155,
+          "after_witnesses": 31,
+          "after_logical_bytes": 24061,
+          "after_heap_bytes": 250243,
+          "peak_heap_bytes": 404856,
+          "rss_after_bytes": 4472832
+        }
+      ],
+      "limitations": [
+        "Instrumentation overhead is included.",
+        "Avoided executions alone are not computational savings.",
+        "Synthetic work is not inference."
+      ]
+    },
+    {
+      "id": "native-performance-optimisation",
+      "version": "historical matched native before/after builds",
+      "environment": {
+        "cpu": "Apple M5 Pro",
+        "os": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "architecture": "arm64",
+        "rust": "rustc 1.95.0 (59807616e 2026-04-14)"
+      },
+      "trials": 639,
+      "sets": {
+        "before-instrumented": {
+          "trials": 198,
+          "instrumented": true,
+          "production_library": false,
+          "direct": false
+        },
+        "after-instrumented": {
+          "trials": 198,
+          "instrumented": true,
+          "production_library": false,
+          "direct": false
+        },
+        "before-plain": {
+          "trials": 99,
+          "instrumented": false,
+          "production_library": true,
+          "direct": false
+        },
+        "after-plain": {
+          "trials": 99,
+          "instrumented": false,
+          "production_library": true,
+          "direct": false
+        },
+        "after-direct-plain": {
+          "trials": 33,
+          "instrumented": false,
+          "production_library": true,
+          "direct": true
+        },
+        "after-direct-instrumented": {
+          "trials": 12,
+          "instrumented": true,
+          "production_library": false,
+          "direct": true
+        }
+      },
+      "baseline": "Matched strict/enabled-strict/ExactBytes before and after; direct reconciliation separately labelled.",
+      "measurement_boundary": "Production-library confirmation rows exclude test-only timing/allocation/oracle hooks. Setup/final diagnostics excluded; mutex measurements belong to separate instrumented sets.",
+      "aggregate_sha256": "4c9ce0ba7fecba434ce51abec72ec1906b1c55251efc951a5d25afbff93271ab",
+      "observations": {
+        "before-plain": {
+          "baseline/strict": {
+            "trials": 3,
+            "time_ms": 7.535421,
+            "wall_ms": 7.602167,
+            "executions": 768,
+            "avoided": 0,
+            "post_logical_bytes": 16570,
+            "post_records": 32,
+            "post_witnesses": 0,
+            "post_rss_bytes": 3915776
+          },
+          "baseline/enabled-strict": {
+            "trials": 3,
+            "time_ms": 95.322709,
+            "wall_ms": 95.432542,
+            "executions": 768,
+            "avoided": 0,
+            "post_logical_bytes": 27942,
+            "post_records": 32,
+            "post_witnesses": 0,
+            "post_rss_bytes": 4702208
+          },
+          "baseline/exact": {
+            "trials": 3,
+            "time_ms": 87.968333,
+            "wall_ms": 88.051292,
+            "executions": 24,
+            "avoided": 744,
+            "post_logical_bytes": 24061,
+            "post_records": 33,
+            "post_witnesses": 31,
+            "post_rss_bytes": 4030464
+          },
+          "larger/strict": {
+            "trials": 3,
+            "time_ms": 60.672377,
+            "wall_ms": 60.928167,
+            "executions": 3072,
+            "avoided": 0,
+            "post_logical_bytes": 100641,
+            "post_records": 256,
+            "post_witnesses": 0,
+            "post_rss_bytes": 7798784
+          },
+          "larger/enabled-strict": {
+            "trials": 3,
+            "time_ms": 3662.480962,
+            "wall_ms": 3663.024875,
+            "executions": 3072,
+            "avoided": 0,
+            "post_logical_bytes": 193206,
+            "post_records": 256,
+            "post_witnesses": 0,
+            "post_rss_bytes": 12140544
+          },
+          "larger/exact": {
+            "trials": 3,
+            "time_ms": 3454.151877,
+            "wall_ms": 3454.578084,
+            "executions": 12,
+            "avoided": 3060,
+            "post_logical_bytes": 195382,
+            "post_records": 257,
+            "post_witnesses": 255,
+            "post_rss_bytes": 7405568
+          },
+          "high-fanin/strict": {
+            "trials": 3,
+            "time_ms": 91.523208,
+            "wall_ms": 91.677667,
+            "executions": 780,
+            "avoided": 0,
+            "post_logical_bytes": 87093,
+            "post_records": 128,
+            "post_witnesses": 0,
+            "post_rss_bytes": 9502720
+          },
+          "high-fanin/enabled-strict": {
+            "trials": 3,
+            "time_ms": 4613.183498,
+            "wall_ms": 4613.642542,
+            "executions": 780,
+            "avoided": 0,
+            "post_logical_bytes": 456985,
+            "post_records": 128,
+            "post_witnesses": 0,
+            "post_rss_bytes": 18104320
+          },
+          "high-fanin/exact": {
+            "trials": 3,
+            "time_ms": 4724.347583,
+            "wall_ms": 4725.05575,
+            "executions": 12,
+            "avoided": 768,
+            "post_logical_bytes": 661744,
+            "post_records": 129,
+            "post_witnesses": 64,
+            "post_rss_bytes": 12369920
+          },
+          "work-100us/strict": {
+            "trials": 3,
+            "time_ms": 83.663124,
+            "wall_ms": 83.730458,
+            "executions": 768,
+            "avoided": 0,
+            "post_logical_bytes": 16570,
+            "post_records": 32,
+            "post_witnesses": 0,
+            "post_rss_bytes": 3899392
+          },
+          "work-100us/enabled-strict": {
+            "trials": 3,
+            "time_ms": 171.612168,
+            "wall_ms": 171.722417,
+            "executions": 768,
+            "avoided": 0,
+            "post_logical_bytes": 27942,
+            "post_records": 32,
+            "post_witnesses": 0,
+            "post_rss_bytes": 4669440
+          },
+          "work-100us/exact": {
+            "trials": 3,
+            "time_ms": 88.871584,
+            "wall_ms": 88.957125,
+            "executions": 24,
+            "avoided": 744,
+            "post_logical_bytes": 24061,
+            "post_records": 33,
+            "post_witnesses": 31,
+            "post_rss_bytes": 3997696
+          },
+          "work-500us/strict": {
+            "trials": 3,
+            "time_ms": 390.865374,
+            "wall_ms": 390.933291,
+            "executions": 768,
+            "avoided": 0,
+            "post_logical_bytes": 16570,
+            "post_records": 32,
+            "post_witnesses": 0,
+            "post_rss_bytes": 3899392
+          },
+          "work-500us/enabled-strict": {
+            "trials": 3,
+            "time_ms": 476.708752,
+            "wall_ms": 476.8165,
+            "executions": 768,
+            "avoided": 0,
+            "post_logical_bytes": 27942,
+            "post_records": 32,
+            "post_witnesses": 0,
+            "post_rss_bytes": 4669440
+          },
+          "work-500us/exact": {
+            "trials": 3,
+            "time_ms": 99.058664,
+            "wall_ms": 99.1425,
+            "executions": 24,
+            "avoided": 744,
+            "post_logical_bytes": 24061,
+            "post_records": 33,
+            "post_witnesses": 31,
+            "post_rss_bytes": 3948544
+          }
+        },
+        "after-plain": {
+          "baseline/strict": {
+            "trials": 3,
+            "time_ms": 7.323835,
+            "wall_ms": 7.397042,
+            "executions": 768,
+            "avoided": 0,
+            "post_logical_bytes": 16570,
+            "post_records": 32,
+            "post_witnesses": 0,
+            "post_rss_bytes": 3850240
+          },
+          "baseline/enabled-strict": {
+            "trials": 3,
+            "time_ms": 43.106996,
+            "wall_ms": 43.22425,
+            "executions": 768,
+            "avoided": 0,
+            "post_logical_bytes": 27942,
+            "post_records": 32,
+            "post_witnesses": 0,
+            "post_rss_bytes": 4587520
+          },
+          "baseline/exact": {
+            "trials": 3,
+            "time_ms": 45.920296,
+            "wall_ms": 46.002709,
+            "executions": 24,
+            "avoided": 744,
+            "post_logical_bytes": 24061,
+            "post_records": 33,
+            "post_witnesses": 31,
+            "post_rss_bytes": 4063232
+          },
+          "larger/strict": {
+            "trials": 3,
+            "time_ms": 61.755457,
+            "wall_ms": 62.009208,
+            "executions": 3072,
+            "avoided": 0,
+            "post_logical_bytes": 100641,
+            "post_records": 256,
+            "post_witnesses": 0,
+            "post_rss_bytes": 7585792
+          },
+          "larger/enabled-strict": {
+            "trials": 3,
+            "time_ms": 1495.997707,
+            "wall_ms": 1496.554542,
+            "executions": 3072,
+            "avoided": 0,
+            "post_logical_bytes": 193206,
+            "post_records": 256,
+            "post_witnesses": 0,
+            "post_rss_bytes": 12042240
+          },
+          "larger/exact": {
+            "trials": 3,
+            "time_ms": 1599.548417,
+            "wall_ms": 1599.952417,
+            "executions": 12,
+            "avoided": 3060,
+            "post_logical_bytes": 195382,
+            "post_records": 257,
+            "post_witnesses": 255,
+            "post_rss_bytes": 7569408
+          },
+          "high-fanin/strict": {
+            "trials": 3,
+            "time_ms": 88.613747,
+            "wall_ms": 88.771375,
+            "executions": 780,
+            "avoided": 0,
+            "post_logical_bytes": 87093,
+            "post_records": 128,
+            "post_witnesses": 0,
+            "post_rss_bytes": 9388032
+          },
+          "high-fanin/enabled-strict": {
+            "trials": 3,
+            "time_ms": 259.44946,
+            "wall_ms": 259.829458,
+            "executions": 780,
+            "avoided": 0,
+            "post_logical_bytes": 456985,
+            "post_records": 128,
+            "post_witnesses": 0,
+            "post_rss_bytes": 17940480
+          },
+          "high-fanin/exact": {
+            "trials": 3,
+            "time_ms": 340.751249,
+            "wall_ms": 341.436542,
+            "executions": 12,
+            "avoided": 768,
+            "post_logical_bytes": 661744,
+            "post_records": 129,
+            "post_witnesses": 64,
+            "post_rss_bytes": 12435456
+          },
+          "work-100us/strict": {
+            "trials": 3,
+            "time_ms": 83.612125,
+            "wall_ms": 83.67725,
+            "executions": 768,
+            "avoided": 0,
+            "post_logical_bytes": 16570,
+            "post_records": 32,
+            "post_witnesses": 0,
+            "post_rss_bytes": 3899392
+          },
+          "work-100us/enabled-strict": {
+            "trials": 3,
+            "time_ms": 119.204207,
+            "wall_ms": 119.317791,
+            "executions": 768,
+            "avoided": 0,
+            "post_logical_bytes": 27942,
+            "post_records": 32,
+            "post_witnesses": 0,
+            "post_rss_bytes": 4587520
+          },
+          "work-100us/exact": {
+            "trials": 3,
+            "time_ms": 46.238208,
+            "wall_ms": 46.322292,
+            "executions": 24,
+            "avoided": 744,
+            "post_logical_bytes": 24061,
+            "post_records": 33,
+            "post_witnesses": 31,
+            "post_rss_bytes": 4096000
+          },
+          "work-500us/strict": {
+            "trials": 3,
+            "time_ms": 390.895037,
+            "wall_ms": 390.965667,
+            "executions": 768,
+            "avoided": 0,
+            "post_logical_bytes": 16570,
+            "post_records": 32,
+            "post_witnesses": 0,
+            "post_rss_bytes": 3866624
+          },
+          "work-500us/enabled-strict": {
+            "trials": 3,
+            "time_ms": 425.19117,
+            "wall_ms": 425.306959,
+            "executions": 768,
+            "avoided": 0,
+            "post_logical_bytes": 27942,
+            "post_records": 32,
+            "post_witnesses": 0,
+            "post_rss_bytes": 4603904
+          },
+          "work-500us/exact": {
+            "trials": 3,
+            "time_ms": 57.966501,
+            "wall_ms": 58.0545,
+            "executions": 24,
+            "avoided": 744,
+            "post_logical_bytes": 24061,
+            "post_records": 33,
+            "post_witnesses": 31,
+            "post_rss_bytes": 4063232
+          }
+        },
+        "after-direct-plain": {
+          "baseline/exact": {
+            "trials": 3,
+            "time_ms": 27.437253,
+            "wall_ms": 27.526084,
+            "executions": 24,
+            "avoided": 744,
+            "post_logical_bytes": 24061,
+            "post_records": 33,
+            "post_witnesses": 31,
+            "post_rss_bytes": 4030464
+          },
+          "larger/exact": {
+            "trials": 3,
+            "time_ms": 820.088958,
+            "wall_ms": 820.501334,
+            "executions": 12,
+            "avoided": 3060,
+            "post_logical_bytes": 195382,
+            "post_records": 257,
+            "post_witnesses": 255,
+            "post_rss_bytes": 7356416
+          },
+          "high-fanin/exact": {
+            "trials": 3,
+            "time_ms": 202.697456,
+            "wall_ms": 203.361875,
+            "executions": 12,
+            "avoided": 768,
+            "post_logical_bytes": 661744,
+            "post_records": 129,
+            "post_witnesses": 64,
+            "post_rss_bytes": 12304384
+          },
+          "work-100us/exact": {
+            "trials": 3,
+            "time_ms": 26.29671,
+            "wall_ms": 26.37725,
+            "executions": 24,
+            "avoided": 744,
+            "post_logical_bytes": 24061,
+            "post_records": 33,
+            "post_witnesses": 31,
+            "post_rss_bytes": 3997696
+          },
+          "work-500us/exact": {
+            "trials": 3,
+            "time_ms": 35.288829,
+            "wall_ms": 35.367542,
+            "executions": 24,
+            "avoided": 744,
+            "post_logical_bytes": 24061,
+            "post_records": 33,
+            "post_witnesses": 31,
+            "post_rss_bytes": 3997696
+          }
+        }
+      },
+      "derived_break_even_estimates": {
+        "before-plain": {
+          "observed": [
+            {
+              "work_target_us": 0,
+              "strict_ms": 7.535421,
+              "exact_ms": 87.968333,
+              "saving_ms": -80.432912,
+              "speedup": 0.085660609255833,
+              "exact_range_ms": [
+                86.541332,
+                89.12379
+              ]
+            },
+            {
+              "work_target_us": 25,
+              "strict_ms": 26.566083,
+              "exact_ms": 86.050543,
+              "saving_ms": -59.484460000000006,
+              "speedup": 0.3087265004242913,
+              "exact_range_ms": [
+                85.151752,
+                90.110497
+              ]
+            },
+            {
+              "work_target_us": 100,
+              "strict_ms": 83.663124,
+              "exact_ms": 88.871584,
+              "saving_ms": -5.208460000000002,
+              "speedup": 0.9413934154701237,
+              "exact_range_ms": [
+                86.905169,
+                89.677209
+              ]
+            },
+            {
+              "work_target_us": 500,
+              "strict_ms": 390.865374,
+              "exact_ms": 99.058664,
+              "saving_ms": 291.80670999999995,
+              "speedup": 3.945796947150428,
+              "exact_range_ms": [
+                96.414167,
+                101.665209
+              ]
+            }
+          ],
+          "estimated_break_even_us": 108.10875268817203,
+          "estimate_method": "Zero-work overhead difference / actual avoided executions; linear model, not universal measured threshold."
+        },
+        "after-plain": {
+          "observed": [
+            {
+              "work_target_us": 0,
+              "strict_ms": 7.323835,
+              "exact_ms": 45.920296,
+              "saving_ms": -38.596461,
+              "speedup": 0.15949015224117893,
+              "exact_range_ms": [
+                43.988873,
+                48.286
+              ]
+            },
+            {
+              "work_target_us": 25,
+              "strict_ms": 26.291083,
+              "exact_ms": 44.455831,
+              "saving_ms": -18.164748000000003,
+              "speedup": 0.5913978528485948,
+              "exact_range_ms": [
+                43.963417,
+                45.368376
+              ]
+            },
+            {
+              "work_target_us": 100,
+              "strict_ms": 83.612125,
+              "exact_ms": 46.238208,
+              "saving_ms": 37.373917000000006,
+              "speedup": 1.8082907754556579,
+              "exact_range_ms": [
+                45.165459,
+                46.377
+              ]
+            },
+            {
+              "work_target_us": 500,
+              "strict_ms": 390.895037,
+              "exact_ms": 57.966501,
+              "saving_ms": 332.928536,
+              "speedup": 6.7434644192168856,
+              "exact_range_ms": [
+                55.716002,
+                58.195
+              ]
+            }
+          ],
+          "estimated_break_even_us": 51.87696370967741,
+          "estimate_method": "Zero-work overhead difference / actual avoided executions; linear model, not universal measured threshold."
+        },
+        "after-direct-plain": {
+          "observed": [
+            {
+              "work_target_us": 0,
+              "strict_ms": 7.323835,
+              "exact_ms": 27.437253,
+              "saving_ms": -20.113418,
+              "speedup": 0.26693033008807404,
+              "exact_range_ms": [
+                27.202874,
+                36.966169
+              ]
+            },
+            {
+              "work_target_us": 25,
+              "strict_ms": 26.291083,
+              "exact_ms": 25.728874,
+              "saving_ms": 0.5622089999999993,
+              "speedup": 1.0218512866128537,
+              "exact_range_ms": [
+                25.668919,
+                25.738582
+              ]
+            },
+            {
+              "work_target_us": 100,
+              "strict_ms": 83.612125,
+              "exact_ms": 26.29671,
+              "saving_ms": 57.315415,
+              "speedup": 3.179565998940552,
+              "exact_range_ms": [
+                26.05796,
+                26.461708
+              ]
+            },
+            {
+              "work_target_us": 500,
+              "strict_ms": 390.895037,
+              "exact_ms": 35.288829,
+              "saving_ms": 355.606208,
+              "speedup": 11.07701921761133,
+              "exact_range_ms": [
+                35.215042,
+                35.507582
+              ]
+            }
+          ],
+          "estimated_break_even_us": 27.03416397849462,
+          "estimate_method": "Zero-work overhead difference / actual avoided executions; linear model, not universal measured threshold."
+        }
+      },
+      "limitations": [
+        "Break-even values are derived linear estimates, not measured thresholds.",
+        "Do not combine with SDK or durable speedups."
+      ]
+    },
+    {
+      "id": "durable-dependency-equivalence",
+      "version": "historical experimental native durable build",
+      "environment": {
+        "cpu": "Apple M5 Pro",
+        "os": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "architecture": "arm64",
+        "rust": "rustc 1.95.0 (59807616e 2026-04-14)",
+        "filesystem": "local APFS",
+        "journal_mode": "DELETE",
+        "synchronous": "EXTRA"
+      },
+      "trials": 45,
+      "trial_count_per_configuration": 3,
+      "baseline": "strict durable, enabled strict durable, ExactBytes durable",
+      "measurement_boundary": "Native transaction/capture/publication/reconciliation/planning/collection workload; startup/recovery separately measured.",
+      "aggregate_sha256": "536ca922199c3ddf1ad9ccd43ec3d594fe5932f75edb8cc5af87aef5a1899a5e",
+      "observations": [
+        {
+          "case": "small-chain",
+          "mode": "strict",
+          "trials": 3,
+          "metrics": {
+            "nodes": {
+              "median": 8,
+              "min": 8,
+              "max": 8
+            },
+            "fanin": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "cycles": {
+              "median": 4,
+              "min": 4,
+              "max": 4
+            },
+            "work_us": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "retained_history_target": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "elapsed_ns": {
+              "median": 876062458,
+              "min": 805292417,
+              "max": 895373167
+            },
+            "executions": {
+              "median": 32,
+              "min": 32,
+              "max": 32
+            },
+            "reconciliations": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "transactions": {
+              "median": 71,
+              "min": 71,
+              "max": 71
+            },
+            "logical_write_bytes": {
+              "median": 320358,
+              "min": 320358,
+              "max": 320358
+            },
+            "initial_image_bytes": {
+              "median": 4176,
+              "min": 4176,
+              "max": 4176
+            },
+            "final_image_bytes": {
+              "median": 4856,
+              "min": 4856,
+              "max": 4856
+            },
+            "database_bytes": {
+              "median": 32768,
+              "min": 32768,
+              "max": 32768
+            },
+            "retained_records": {
+              "median": 8,
+              "min": 8,
+              "max": 8
+            },
+            "retained_witnesses": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            }
+          }
+        },
+        {
+          "case": "small-chain",
+          "mode": "enabled-strict",
+          "trials": 3,
+          "metrics": {
+            "nodes": {
+              "median": 8,
+              "min": 8,
+              "max": 8
+            },
+            "fanin": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "cycles": {
+              "median": 4,
+              "min": 4,
+              "max": 4
+            },
+            "work_us": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "retained_history_target": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "elapsed_ns": {
+              "median": 907091334,
+              "min": 876524208,
+              "max": 924737292
+            },
+            "executions": {
+              "median": 32,
+              "min": 32,
+              "max": 32
+            },
+            "reconciliations": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "transactions": {
+              "median": 71,
+              "min": 71,
+              "max": 71
+            },
+            "logical_write_bytes": {
+              "median": 658962,
+              "min": 658962,
+              "max": 658962
+            },
+            "initial_image_bytes": {
+              "median": 7044,
+              "min": 7044,
+              "max": 7044
+            },
+            "final_image_bytes": {
+              "median": 7724,
+              "min": 7724,
+              "max": 7724
+            },
+            "database_bytes": {
+              "median": 40960,
+              "min": 40960,
+              "max": 40960
+            },
+            "retained_records": {
+              "median": 8,
+              "min": 8,
+              "max": 8
+            },
+            "retained_witnesses": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            }
+          }
+        },
+        {
+          "case": "small-chain",
+          "mode": "exact",
+          "trials": 3,
+          "metrics": {
+            "nodes": {
+              "median": 8,
+              "min": 8,
+              "max": 8
+            },
+            "fanin": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "cycles": {
+              "median": 4,
+              "min": 4,
+              "max": 4
+            },
+            "work_us": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "retained_history_target": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "elapsed_ns": {
+              "median": 535734667,
+              "min": 534983125,
+              "max": 546936041
+            },
+            "executions": {
+              "median": 4,
+              "min": 4,
+              "max": 4
+            },
+            "reconciliations": {
+              "median": 28,
+              "min": 28,
+              "max": 28
+            },
+            "transactions": {
+              "median": 43,
+              "min": 43,
+              "max": 43
+            },
+            "logical_write_bytes": {
+              "median": 217340,
+              "min": 217340,
+              "max": 217340
+            },
+            "initial_image_bytes": {
+              "median": 7044,
+              "min": 7044,
+              "max": 7044
+            },
+            "final_image_bytes": {
+              "median": 8594,
+              "min": 8594,
+              "max": 8594
+            },
+            "database_bytes": {
+              "median": 32768,
+              "min": 32768,
+              "max": 32768
+            },
+            "retained_records": {
+              "median": 9,
+              "min": 9,
+              "max": 9
+            },
+            "retained_witnesses": {
+              "median": 7,
+              "min": 7,
+              "max": 7
+            }
+          }
+        },
+        {
+          "case": "large-chain",
+          "mode": "strict",
+          "trials": 3,
+          "metrics": {
+            "nodes": {
+              "median": 64,
+              "min": 64,
+              "max": 64
+            },
+            "fanin": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "cycles": {
+              "median": 3,
+              "min": 3,
+              "max": 3
+            },
+            "work_us": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "retained_history_target": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "elapsed_ns": {
+              "median": 5900670791,
+              "min": 5888480708,
+              "max": 5946803125
+            },
+            "executions": {
+              "median": 192,
+              "min": 192,
+              "max": 192
+            },
+            "reconciliations": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "transactions": {
+              "median": 389,
+              "min": 389,
+              "max": 389
+            },
+            "logical_write_bytes": {
+              "median": 13205513,
+              "min": 13205513,
+              "max": 13205513
+            },
+            "initial_image_bytes": {
+              "median": 31476,
+              "min": 31476,
+              "max": 31476
+            },
+            "final_image_bytes": {
+              "median": 35212,
+              "min": 35212,
+              "max": 35212
+            },
+            "database_bytes": {
+              "median": 106496,
+              "min": 106496,
+              "max": 106496
+            },
+            "retained_records": {
+              "median": 64,
+              "min": 64,
+              "max": 64
+            },
+            "retained_witnesses": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            }
+          }
+        },
+        {
+          "case": "large-chain",
+          "mode": "enabled-strict",
+          "trials": 3,
+          "metrics": {
+            "nodes": {
+              "median": 64,
+              "min": 64,
+              "max": 64
+            },
+            "fanin": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "cycles": {
+              "median": 3,
+              "min": 3,
+              "max": 3
+            },
+            "work_us": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "retained_history_target": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "elapsed_ns": {
+              "median": 6235067375,
+              "min": 6180030083,
+              "max": 6256199084
+            },
+            "executions": {
+              "median": 192,
+              "min": 192,
+              "max": 192
+            },
+            "reconciliations": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "transactions": {
+              "median": 389,
+              "min": 389,
+              "max": 389
+            },
+            "logical_write_bytes": {
+              "median": 28397728,
+              "min": 28397728,
+              "max": 28397728
+            },
+            "initial_image_bytes": {
+              "median": 54770,
+              "min": 54770,
+              "max": 54770
+            },
+            "final_image_bytes": {
+              "median": 58506,
+              "min": 58506,
+              "max": 58506
+            },
+            "database_bytes": {
+              "median": 172032,
+              "min": 172032,
+              "max": 172032
+            },
+            "retained_records": {
+              "median": 64,
+              "min": 64,
+              "max": 64
+            },
+            "retained_witnesses": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            }
+          }
+        },
+        {
+          "case": "large-chain",
+          "mode": "exact",
+          "trials": 3,
+          "metrics": {
+            "nodes": {
+              "median": 64,
+              "min": 64,
+              "max": 64
+            },
+            "fanin": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "cycles": {
+              "median": 3,
+              "min": 3,
+              "max": 3
+            },
+            "work_us": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "retained_history_target": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "elapsed_ns": {
+              "median": 3120834833,
+              "min": 3115721584,
+              "max": 3176597750
+            },
+            "executions": {
+              "median": 3,
+              "min": 3,
+              "max": 3
+            },
+            "reconciliations": {
+              "median": 189,
+              "min": 189,
+              "max": 189
+            },
+            "transactions": {
+              "median": 200,
+              "min": 200,
+              "max": 200
+            },
+            "logical_write_bytes": {
+              "median": 7206813,
+              "min": 7206813,
+              "max": 7206813
+            },
+            "initial_image_bytes": {
+              "median": 54770,
+              "min": 54770,
+              "max": 54770
+            },
+            "final_image_bytes": {
+              "median": 63564,
+              "min": 63564,
+              "max": 63564
+            },
+            "database_bytes": {
+              "median": 98304,
+              "min": 98304,
+              "max": 98304
+            },
+            "retained_records": {
+              "median": 65,
+              "min": 65,
+              "max": 65
+            },
+            "retained_witnesses": {
+              "median": 63,
+              "min": 63,
+              "max": 63
+            }
+          }
+        },
+        {
+          "case": "high-fanin",
+          "mode": "strict",
+          "trials": 3,
+          "metrics": {
+            "nodes": {
+              "median": 32,
+              "min": 32,
+              "max": 32
+            },
+            "fanin": {
+              "median": 16,
+              "min": 16,
+              "max": 16
+            },
+            "cycles": {
+              "median": 3,
+              "min": 3,
+              "max": 3
+            },
+            "work_us": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "retained_history_target": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "elapsed_ns": {
+              "median": 2917525042,
+              "min": 2886911458,
+              "max": 2917951500
+            },
+            "executions": {
+              "median": 96,
+              "min": 96,
+              "max": 96
+            },
+            "reconciliations": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "transactions": {
+              "median": 197,
+              "min": 197,
+              "max": 197
+            },
+            "logical_write_bytes": {
+              "median": 4645466,
+              "min": 4645466,
+              "max": 4645466
+            },
+            "initial_image_bytes": {
+              "median": 24110,
+              "min": 24110,
+              "max": 24110
+            },
+            "final_image_bytes": {
+              "median": 25958,
+              "min": 25958,
+              "max": 25958
+            },
+            "database_bytes": {
+              "median": 90112,
+              "min": 90112,
+              "max": 90112
+            },
+            "retained_records": {
+              "median": 32,
+              "min": 32,
+              "max": 32
+            },
+            "retained_witnesses": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            }
+          }
+        },
+        {
+          "case": "high-fanin",
+          "mode": "enabled-strict",
+          "trials": 3,
+          "metrics": {
+            "nodes": {
+              "median": 32,
+              "min": 32,
+              "max": 32
+            },
+            "fanin": {
+              "median": 16,
+              "min": 16,
+              "max": 16
+            },
+            "cycles": {
+              "median": 3,
+              "min": 3,
+              "max": 3
+            },
+            "work_us": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "retained_history_target": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "elapsed_ns": {
+              "median": 3147657709,
+              "min": 3144710708,
+              "max": 3178960750
+            },
+            "executions": {
+              "median": 96,
+              "min": 96,
+              "max": 96
+            },
+            "reconciliations": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "transactions": {
+              "median": 197,
+              "min": 197,
+              "max": 197
+            },
+            "logical_write_bytes": {
+              "median": 17250620,
+              "min": 17250620,
+              "max": 17250620
+            },
+            "initial_image_bytes": {
+              "median": 64824,
+              "min": 64824,
+              "max": 64824
+            },
+            "final_image_bytes": {
+              "median": 66672,
+              "min": 66672,
+              "max": 66672
+            },
+            "database_bytes": {
+              "median": 208896,
+              "min": 208896,
+              "max": 208896
+            },
+            "retained_records": {
+              "median": 32,
+              "min": 32,
+              "max": 32
+            },
+            "retained_witnesses": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            }
+          }
+        },
+        {
+          "case": "high-fanin",
+          "mode": "exact",
+          "trials": 3,
+          "metrics": {
+            "nodes": {
+              "median": 32,
+              "min": 32,
+              "max": 32
+            },
+            "fanin": {
+              "median": 16,
+              "min": 16,
+              "max": 16
+            },
+            "cycles": {
+              "median": 3,
+              "min": 3,
+              "max": 3
+            },
+            "work_us": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "retained_history_target": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "elapsed_ns": {
+              "median": 2447759417,
+              "min": 2430735667,
+              "max": 2451808291
+            },
+            "executions": {
+              "median": 48,
+              "min": 48,
+              "max": 48
+            },
+            "reconciliations": {
+              "median": 48,
+              "min": 48,
+              "max": 48
+            },
+            "transactions": {
+              "median": 149,
+              "min": 149,
+              "max": 149
+            },
+            "logical_write_bytes": {
+              "median": 10653528,
+              "min": 10653528,
+              "max": 10653528
+            },
+            "initial_image_bytes": {
+              "median": 64824,
+              "min": 64824,
+              "max": 64824
+            },
+            "final_image_bytes": {
+              "median": 92234,
+              "min": 92234,
+              "max": 92234
+            },
+            "database_bytes": {
+              "median": 143360,
+              "min": 143360,
+              "max": 143360
+            },
+            "retained_records": {
+              "median": 48,
+              "min": 48,
+              "max": 48
+            },
+            "retained_witnesses": {
+              "median": 16,
+              "min": 16,
+              "max": 16
+            }
+          }
+        },
+        {
+          "case": "expensive-work",
+          "mode": "strict",
+          "trials": 3,
+          "metrics": {
+            "nodes": {
+              "median": 16,
+              "min": 16,
+              "max": 16
+            },
+            "fanin": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "cycles": {
+              "median": 4,
+              "min": 4,
+              "max": 4
+            },
+            "work_us": {
+              "median": 10000,
+              "min": 10000,
+              "max": 10000
+            },
+            "retained_history_target": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "elapsed_ns": {
+              "median": 2336047209,
+              "min": 2294776500,
+              "max": 2356346292
+            },
+            "executions": {
+              "median": 64,
+              "min": 64,
+              "max": 64
+            },
+            "reconciliations": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "transactions": {
+              "median": 135,
+              "min": 135,
+              "max": 135
+            },
+            "logical_write_bytes": {
+              "median": 1228262,
+              "min": 1228262,
+              "max": 1228262
+            },
+            "initial_image_bytes": {
+              "median": 8052,
+              "min": 8052,
+              "max": 8052
+            },
+            "final_image_bytes": {
+              "median": 9448,
+              "min": 9448,
+              "max": 9448
+            },
+            "database_bytes": {
+              "median": 40960,
+              "min": 40960,
+              "max": 40960
+            },
+            "retained_records": {
+              "median": 16,
+              "min": 16,
+              "max": 16
+            },
+            "retained_witnesses": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            }
+          }
+        },
+        {
+          "case": "expensive-work",
+          "mode": "enabled-strict",
+          "trials": 3,
+          "metrics": {
+            "nodes": {
+              "median": 16,
+              "min": 16,
+              "max": 16
+            },
+            "fanin": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "cycles": {
+              "median": 4,
+              "min": 4,
+              "max": 4
+            },
+            "work_us": {
+              "median": 10000,
+              "min": 10000,
+              "max": 10000
+            },
+            "retained_history_target": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "elapsed_ns": {
+              "median": 2355499958,
+              "min": 2300212041,
+              "max": 2359581083
+            },
+            "executions": {
+              "median": 64,
+              "min": 64,
+              "max": 64
+            },
+            "reconciliations": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "transactions": {
+              "median": 135,
+              "min": 135,
+              "max": 135
+            },
+            "logical_write_bytes": {
+              "median": 2586854,
+              "min": 2586854,
+              "max": 2586854
+            },
+            "initial_image_bytes": {
+              "median": 13826,
+              "min": 13826,
+              "max": 13826
+            },
+            "final_image_bytes": {
+              "median": 15222,
+              "min": 15222,
+              "max": 15222
+            },
+            "database_bytes": {
+              "median": 61440,
+              "min": 61440,
+              "max": 61440
+            },
+            "retained_records": {
+              "median": 16,
+              "min": 16,
+              "max": 16
+            },
+            "retained_witnesses": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            }
+          }
+        },
+        {
+          "case": "expensive-work",
+          "mode": "exact",
+          "trials": 3,
+          "metrics": {
+            "nodes": {
+              "median": 16,
+              "min": 16,
+              "max": 16
+            },
+            "fanin": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "cycles": {
+              "median": 4,
+              "min": 4,
+              "max": 4
+            },
+            "work_us": {
+              "median": 10000,
+              "min": 10000,
+              "max": 10000
+            },
+            "retained_history_target": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "elapsed_ns": {
+              "median": 1006730500,
+              "min": 994020375,
+              "max": 1011551709
+            },
+            "executions": {
+              "median": 4,
+              "min": 4,
+              "max": 4
+            },
+            "reconciliations": {
+              "median": 60,
+              "min": 60,
+              "max": 60
+            },
+            "transactions": {
+              "median": 75,
+              "min": 75,
+              "max": 75
+            },
+            "logical_write_bytes": {
+              "median": 739848,
+              "min": 739848,
+              "max": 739848
+            },
+            "initial_image_bytes": {
+              "median": 13826,
+              "min": 13826,
+              "max": 13826
+            },
+            "final_image_bytes": {
+              "median": 16410,
+              "min": 16410,
+              "max": 16410
+            },
+            "database_bytes": {
+              "median": 45056,
+              "min": 45056,
+              "max": 45056
+            },
+            "retained_records": {
+              "median": 17,
+              "min": 17,
+              "max": 17
+            },
+            "retained_witnesses": {
+              "median": 15,
+              "min": 15,
+              "max": 15
+            }
+          }
+        },
+        {
+          "case": "retained-history",
+          "mode": "strict",
+          "trials": 3,
+          "metrics": {
+            "nodes": {
+              "median": 16,
+              "min": 16,
+              "max": 16
+            },
+            "fanin": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "cycles": {
+              "median": 8,
+              "min": 8,
+              "max": 8
+            },
+            "work_us": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "retained_history_target": {
+              "median": 32,
+              "min": 32,
+              "max": 32
+            },
+            "elapsed_ns": {
+              "median": 3609734875,
+              "min": 3484190542,
+              "max": 3620708708
+            },
+            "executions": {
+              "median": 128,
+              "min": 128,
+              "max": 128
+            },
+            "reconciliations": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "transactions": {
+              "median": 269,
+              "min": 269,
+              "max": 269
+            },
+            "logical_write_bytes": {
+              "median": 4123420,
+              "min": 4123420,
+              "max": 4123420
+            },
+            "initial_image_bytes": {
+              "median": 8052,
+              "min": 8052,
+              "max": 8052
+            },
+            "final_image_bytes": {
+              "median": 23492,
+              "min": 23492,
+              "max": 23492
+            },
+            "database_bytes": {
+              "median": 61440,
+              "min": 61440,
+              "max": 61440
+            },
+            "retained_records": {
+              "median": 48,
+              "min": 48,
+              "max": 48
+            },
+            "retained_witnesses": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            }
+          }
+        },
+        {
+          "case": "retained-history",
+          "mode": "enabled-strict",
+          "trials": 3,
+          "metrics": {
+            "nodes": {
+              "median": 16,
+              "min": 16,
+              "max": 16
+            },
+            "fanin": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "cycles": {
+              "median": 8,
+              "min": 8,
+              "max": 8
+            },
+            "work_us": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "retained_history_target": {
+              "median": 32,
+              "min": 32,
+              "max": 32
+            },
+            "elapsed_ns": {
+              "median": 3865856875,
+              "min": 3807634042,
+              "max": 3892571500
+            },
+            "executions": {
+              "median": 128,
+              "min": 128,
+              "max": 128
+            },
+            "reconciliations": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "transactions": {
+              "median": 269,
+              "min": 269,
+              "max": 269
+            },
+            "logical_write_bytes": {
+              "median": 8679530,
+              "min": 8679530,
+              "max": 8679530
+            },
+            "initial_image_bytes": {
+              "median": 13826,
+              "min": 13826,
+              "max": 13826
+            },
+            "final_image_bytes": {
+              "median": 38726,
+              "min": 38726,
+              "max": 38726
+            },
+            "database_bytes": {
+              "median": 86016,
+              "min": 86016,
+              "max": 86016
+            },
+            "retained_records": {
+              "median": 48,
+              "min": 48,
+              "max": 48
+            },
+            "retained_witnesses": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            }
+          }
+        },
+        {
+          "case": "retained-history",
+          "mode": "exact",
+          "trials": 3,
+          "metrics": {
+            "nodes": {
+              "median": 16,
+              "min": 16,
+              "max": 16
+            },
+            "fanin": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "cycles": {
+              "median": 8,
+              "min": 8,
+              "max": 8
+            },
+            "work_us": {
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "retained_history_target": {
+              "median": 32,
+              "min": 32,
+              "max": 32
+            },
+            "elapsed_ns": {
+              "median": 1995840042,
+              "min": 1946965750,
+              "max": 2003021542
+            },
+            "executions": {
+              "median": 8,
+              "min": 8,
+              "max": 8
+            },
+            "reconciliations": {
+              "median": 120,
+              "min": 120,
+              "max": 120
+            },
+            "transactions": {
+              "median": 149,
+              "min": 149,
+              "max": 149
+            },
+            "logical_write_bytes": {
+              "median": 1633578,
+              "min": 1633578,
+              "max": 1633578
+            },
+            "initial_image_bytes": {
+              "median": 13826,
+              "min": 13826,
+              "max": 13826
+            },
+            "final_image_bytes": {
+              "median": 21365,
+              "min": 21365,
+              "max": 21365
+            },
+            "database_bytes": {
+              "median": 49152,
+              "min": 49152,
+              "max": 49152
+            },
+            "retained_records": {
+              "median": 24,
+              "min": 24,
+              "max": 24
+            },
+            "retained_witnesses": {
+              "median": 15,
+              "min": 15,
+              "max": 15
+            }
+          }
+        }
+      ],
+      "derived_comparisons": [
+        {
+          "case": "small-chain",
+          "mode": "enabled-strict",
+          "strict_over_mode_ratio": 0.965792996981713,
+          "saved_ms": -31.028876
+        },
+        {
+          "case": "small-chain",
+          "mode": "exact",
+          "strict_over_mode_ratio": 1.6352543749049564,
+          "saved_ms": 340.327791
+        },
+        {
+          "case": "large-chain",
+          "mode": "enabled-strict",
+          "strict_over_mode_ratio": 0.9463684088898879,
+          "saved_ms": -334.396584
+        },
+        {
+          "case": "large-chain",
+          "mode": "exact",
+          "strict_over_mode_ratio": 1.8907347254028808,
+          "saved_ms": 2779.835958
+        },
+        {
+          "case": "high-fanin",
+          "mode": "enabled-strict",
+          "strict_over_mode_ratio": 0.9268876452665139,
+          "saved_ms": -230.132667
+        },
+        {
+          "case": "high-fanin",
+          "mode": "exact",
+          "strict_over_mode_ratio": 1.1919165836876853,
+          "saved_ms": 469.765625
+        },
+        {
+          "case": "expensive-work",
+          "mode": "enabled-strict",
+          "strict_over_mode_ratio": 0.991741562578283,
+          "saved_ms": -19.452749
+        },
+        {
+          "case": "expensive-work",
+          "mode": "exact",
+          "strict_over_mode_ratio": 2.320429557860818,
+          "saved_ms": 1329.316709
+        },
+        {
+          "case": "retained-history",
+          "mode": "enabled-strict",
+          "strict_over_mode_ratio": 0.9337476765742911,
+          "saved_ms": -256.122
+        },
+        {
+          "case": "retained-history",
+          "mode": "exact",
+          "strict_over_mode_ratio": 1.8086293485637963,
+          "saved_ms": 1613.894833
+        }
+      ],
+      "limitations": [
+        "Experimental fresh stores only.",
+        "Logical writes are not physical device write amplification.",
+        "Process recovery is not physical power-loss qualification.",
+        "Not measurements of 0.2.0 Python wheels."
+      ]
+    },
+    {
+      "id": "witness-lifecycle",
+      "version": "historical native lifecycle build",
+      "environment": {
+        "cpu": "Apple M5 Pro",
+        "os": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "architecture": "arm64",
+        "rust": "rustc 1.95.0 (59807616e 2026-04-14)"
+      },
+      "trial_count_per_configuration": 3,
+      "baseline": "Matched retention/collection policies for strict, enabled strict and ExactBytes",
+      "measurement_boundary": "Explicit collection pauses and retained logical/allocator/process state are distinct.",
+      "aggregate_sha256": "36d94800b7630d5adce8259b62f70cc505c736139a92e9c56f0650e5181a7253",
+      "observations": [
+        {
+          "case": "collect-always",
+          "mode": "strict",
+          "trials": 3,
+          "nodes": 32,
+          "depth": 32,
+          "fanin": 1,
+          "fanout_max": 1,
+          "work_us": 0,
+          "workers": 1,
+          "graph_elapsed_ms": 20.984122,
+          "cycle_p50_ms": 0.867042,
+          "cycle_p95_ms": 0.995708,
+          "cycle_p99_ms": 1.043875,
+          "executions": 768,
+          "avoided": 0,
+          "before_records": 32,
+          "after_records": 32,
+          "before_witnesses": 0,
+          "after_witnesses": 0,
+          "after_logical_bytes": 16570,
+          "after_heap_bytes": 235463,
+          "peak_heap_bytes": 336235,
+          "rss_after_bytes": 4177920
+        },
+        {
+          "case": "collect-always",
+          "mode": "enabled-strict",
+          "trials": 3,
+          "nodes": 32,
+          "depth": 32,
+          "fanin": 1,
+          "fanout_max": 1,
+          "work_us": 0,
+          "workers": 1,
+          "graph_elapsed_ms": 107.33925,
+          "cycle_p50_ms": 4.459042,
+          "cycle_p95_ms": 4.668166,
+          "cycle_p99_ms": 4.720916,
+          "executions": 768,
+          "avoided": 0,
+          "before_records": 32,
+          "after_records": 32,
+          "before_witnesses": 0,
+          "after_witnesses": 0,
+          "after_logical_bytes": 27942,
+          "after_heap_bytes": 324779,
+          "peak_heap_bytes": 514419,
+          "rss_after_bytes": 4603904
+        },
+        {
+          "case": "collect-always",
+          "mode": "exact",
+          "trials": 3,
+          "nodes": 32,
+          "depth": 32,
+          "fanin": 1,
+          "fanout_max": 1,
+          "work_us": 0,
+          "workers": 1,
+          "graph_elapsed_ms": 88.103753,
+          "cycle_p50_ms": 3.612,
+          "cycle_p95_ms": 3.961459,
+          "cycle_p99_ms": 3.971167,
+          "executions": 24,
+          "avoided": 744,
+          "before_records": 33,
+          "after_records": 33,
+          "before_witnesses": 31,
+          "after_witnesses": 31,
+          "after_logical_bytes": 24061,
+          "after_heap_bytes": 250627,
+          "peak_heap_bytes": 349627,
+          "rss_after_bytes": 4489216
+        },
+        {
+          "case": "collect-never",
+          "mode": "strict",
+          "trials": 3,
+          "nodes": 32,
+          "depth": 32,
+          "fanin": 1,
+          "fanout_max": 1,
+          "work_us": 0,
+          "workers": 1,
+          "graph_elapsed_ms": 22.178169,
+          "cycle_p50_ms": 0.9105,
+          "cycle_p95_ms": 1.0335,
+          "cycle_p99_ms": 1.043666,
+          "executions": 768,
+          "avoided": 0,
+          "before_records": 800,
+          "after_records": 32,
+          "before_witnesses": 0,
+          "after_witnesses": 0,
+          "after_logical_bytes": 16570,
+          "after_heap_bytes": 235015,
+          "peak_heap_bytes": 1316073,
+          "rss_after_bytes": 5275648
+        },
+        {
+          "case": "collect-never",
+          "mode": "enabled-strict",
+          "trials": 3,
+          "nodes": 32,
+          "depth": 32,
+          "fanin": 1,
+          "fanout_max": 1,
+          "work_us": 0,
+          "workers": 1,
+          "graph_elapsed_ms": 121.436834,
+          "cycle_p50_ms": 5.029,
+          "cycle_p95_ms": 5.453,
+          "cycle_p99_ms": 5.5175,
+          "executions": 768,
+          "avoided": 0,
+          "before_records": 800,
+          "after_records": 32,
+          "before_witnesses": 0,
+          "after_witnesses": 0,
+          "after_logical_bytes": 27942,
+          "after_heap_bytes": 324331,
+          "peak_heap_bytes": 3252129,
+          "rss_after_bytes": 7618560
+        },
+        {
+          "case": "collect-never",
+          "mode": "exact",
+          "trials": 3,
+          "nodes": 32,
+          "depth": 32,
+          "fanin": 1,
+          "fanout_max": 1,
+          "work_us": 0,
+          "workers": 1,
+          "graph_elapsed_ms": 89.111832,
+          "cycle_p50_ms": 3.703583,
+          "cycle_p95_ms": 3.944917,
+          "cycle_p99_ms": 3.988417,
+          "executions": 24,
+          "avoided": 744,
+          "before_records": 56,
+          "after_records": 33,
+          "before_witnesses": 744,
+          "after_witnesses": 31,
+          "after_logical_bytes": 24061,
+          "after_heap_bytes": 250179,
+          "peak_heap_bytes": 661499,
+          "rss_after_bytes": 4734976
+        },
+        {
+          "case": "retain-128",
+          "mode": "strict",
+          "trials": 3,
+          "nodes": 32,
+          "depth": 32,
+          "fanin": 1,
+          "fanout_max": 1,
+          "work_us": 0,
+          "workers": 1,
+          "graph_elapsed_ms": 22.400498,
+          "cycle_p50_ms": 0.890625,
+          "cycle_p95_ms": 1.152375,
+          "cycle_p99_ms": 1.218042,
+          "executions": 768,
+          "avoided": 0,
+          "before_records": 288,
+          "after_records": 160,
+          "before_witnesses": 0,
+          "after_witnesses": 0,
+          "after_logical_bytes": 35530,
+          "after_heap_bytes": 362391,
+          "peak_heap_bytes": 609317,
+          "rss_after_bytes": 4521984
+        },
+        {
+          "case": "retain-128",
+          "mode": "enabled-strict",
+          "trials": 3,
+          "nodes": 32,
+          "depth": 32,
+          "fanin": 1,
+          "fanout_max": 1,
+          "work_us": 0,
+          "workers": 1,
+          "graph_elapsed_ms": 117.214669,
+          "cycle_p50_ms": 4.791,
+          "cycle_p95_ms": 5.582083,
+          "cycle_p99_ms": 5.600167,
+          "executions": 768,
+          "avoided": 0,
+          "before_records": 288,
+          "after_records": 160,
+          "before_witnesses": 0,
+          "after_witnesses": 0,
+          "after_logical_bytes": 87022,
+          "after_heap_bytes": 749107,
+          "peak_heap_bytes": 1373741,
+          "rss_after_bytes": 5685248
+        },
+        {
+          "case": "retain-128",
+          "mode": "exact",
+          "trials": 3,
+          "nodes": 32,
+          "depth": 32,
+          "fanin": 1,
+          "fanout_max": 1,
+          "work_us": 0,
+          "workers": 1,
+          "graph_elapsed_ms": 90.604876,
+          "cycle_p50_ms": 3.707708,
+          "cycle_p95_ms": 4.143875,
+          "cycle_p99_ms": 4.399208,
+          "executions": 24,
+          "avoided": 744,
+          "before_records": 56,
+          "after_records": 56,
+          "before_witnesses": 155,
+          "after_witnesses": 31,
+          "after_logical_bytes": 33020,
+          "after_heap_bytes": 298474,
+          "peak_heap_bytes": 450683,
+          "rss_after_bytes": 4538368
+        }
+      ],
+      "limitations": [
+        "Required original/current/pending support cannot be collected.",
+        "Requested heap, logical bytes and RSS are different measurements.",
+        "No whole-process memory guarantee."
+      ]
+    }
+  ]
+}

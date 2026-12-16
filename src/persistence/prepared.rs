@@ -21,7 +21,9 @@ impl State<SalsaEngine> {
     }
     fn fork_with_engine(&self, rebuild: bool) -> Result<(Self, u64)> {
         #[cfg(feature = "dependency-equivalence")]
-        if self.equivalence.is_some() {
+        if self.equivalence.is_some()
+            && !(cfg!(feature = "experimental-durable-equivalence") && self.durable.is_some())
+        {
             return Err(super::FoundationError::Invalid(
                 "in-memory equivalence cannot enter durable preparation",
             ));
@@ -39,7 +41,7 @@ impl State<SalsaEngine> {
             Self {
                 durable: None,
                 #[cfg(feature = "dependency-equivalence")]
-                equivalence: None,
+                equivalence: self.equivalence.clone(),
                 recovery: self.recovery.clone(),
                 engine,
                 structure: self.structure.clone(),

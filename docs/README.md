@@ -30,3 +30,19 @@ Use these six categories in order when learning Co2, or go directly to the task 
 ## 06 — Reference
 
 [Find precise contracts](reference.md): APIs, architecture, configuration defaults, errors, SPI, compatibility, performance characteristics, limitations, security and contribution guidance.
+
+## Dependency Equivalence — Proposed 0.2.0
+
+- [Dependency equivalence, provenance continuity and witness-aware lifecycle](dependency-equivalence.md)
+- [Concepts and native availability](concepts.md#native-dependency-equivalence)
+- [Performance evidence and limitations](performance.md)
+- [Interactive native benchmark charts](https://co2.bhanuj.ai/benchmarks#dependency-equivalence)
+
+Published Python SDK v0.1.1 remains strict. Durable authorities and framework adapters
+have no dependency-equivalence exposure in published wheels. Source framework integration is described in [explicit equivalence](framework-equivalence.md). The v0.2.0 SDK provides [explicit memory and experimental durable APIs](python-sdk.md#configure-dependency-equivalence).
+
+## Experimental Native Persistence
+
+[Durable dependency equivalence](durable-equivalence.md) documents fresh-store
+encoding, atomic mutations, witness-aware collection and explicit recovery readiness.
+The local source SDK exposes explicit experimental factories through the existing persistence native build. Published wheels and provider SPI contracts are unchanged. The source LangGraph adapter forwards explicit deterministic contracts. Existing strict durable storage is unchanged.

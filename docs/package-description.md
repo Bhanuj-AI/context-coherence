@@ -14,13 +14,8 @@ The typed Python SDK delegates to an authoritative Rust core. The base package r
 python -m pip install context-coherence
 ```
 
-To pin this release:
-
-```sh
-python -m pip install 'context-coherence==0.1.1'
-```
-
-Use standard GIL-enabled CPython **3.11–3.14**. Version `0.1.1` provides native wheels for:
+This description documents **Co2 0.2.0**. Use standard GIL-enabled CPython
+**3.11–3.14**. Release wheels target the following platforms:
 
 | Platform | Architecture | Wheel compatibility |
 | --- | --- | --- |
@@ -113,7 +108,7 @@ The `llm-example` extra supports the optional synthetic comparison harness. Inst
 
 ## Understand the base package
 
-The public `0.1.1` base wheel includes in-memory coherence, resource/version tracking, immutable artifact provenance, selective invalidation, execution-aware planning, lifecycle controls and the typed SDK.
+The `0.2.0` base wheel includes in-memory coherence, resource/version tracking, immutable artifact provenance, selective invalidation, execution-aware planning, witness-aware lifecycle controls and the typed SDK. Dependency equivalence requires an explicit opt-in authority; ordinary constructors retain strict behavior.
 
 SQLite durability and native runtime-enforcement providers require explicit feature builds with distinct private `+native.*` versions. They are not enabled by Python extras and are not included in the base wheel. Co2 owns neither sandbox infrastructure nor provider execution environments.
 
@@ -129,3 +124,40 @@ Coherence instances serialize authority mutations and atomically validate result
 - [Source and issue tracker](https://github.com/Bhanuj-AI/context-coherence)
 
 Licensed under **Apache-2.0**. The package includes the project licence, notice and third-party attribution files.
+
+
+## Reuse Equivalent Dependencies
+
+An upstream assessment can be recomputed after context changes and return identical
+bytes. A trusted deterministic consumer can explicitly depend on those bytes through
+`ExactBytes`, then reconcile its existing result without executing again.
+`ArtifactVersion` remains the conservative default, preserving sensitivity to changed
+artifact generations and supporting provenance.
+
+Co2 separates artifact generation, value revision, continuity epoch and mandatory
+guard revision (G/V/C/M). Immutable continuity witnesses record current support
+without rewriting original execution records. The host versions mandatory consumer
+implementation/configuration controls and chooses when to assess or reconcile reuse.
+Planning never reconciles or executes automatically.
+
+Only trusted deterministic consumers can use ExactBytes contracts. Successfully
+published probabilistic outputs may serve as inputs; probabilistic consumers, human
+approvals and external actions do not gain reuse permission from equal bytes.
+Full invocation-snapshot validation and late-result rejection remain mandatory.
+Equivalence does not strengthen RuntimeObservedFallback or establish isolation.
+
+LangGraph forwards explicit deterministic contracts. OpenAI Agents SDK, Google ADK
+and Claude Agent SDK outputs can feed deterministic application consumers through
+the same public SDK. The LangGraph extra retains LangGraph 1.2.24 and pins the
+upstream LangSmith 0.16.11 / LangGraph SDK 0.4.16 security remediation, replacing
+vulnerable orjson with meteorjson. Those dependencies remain outside the base SDK.
+
+Durable equivalence remains **experimental**, in explicitly built private persistence
+variants. It supports fresh equivalence stores, source/provider reconciliation and
+explicit recovery readiness; it does not convert strict stores or restore framework
+sessions. Bounded process-crash qualification is not a physical power-loss guarantee.
+Historical benchmark cohorts retain their original workload, source and build context;
+they are not performance guarantees for this package.
+
+See [dependency equivalence](https://github.com/Bhanuj-AI/context-coherence/blob/main/docs/dependency-equivalence.md)
+and [typed Python contracts](https://github.com/Bhanuj-AI/context-coherence/blob/main/docs/python-sdk.md).

@@ -63,7 +63,7 @@ jobs:
       - run: python -m pip install --require-hashes -r requirements/build.txt
       - run: cargo test --locked
       - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo build --locked --release --example python_sdk_parity
+      - run: cargo build --locked --release --features dependency-equivalence --example python_sdk_parity
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: reviewed-source
@@ -87,7 +87,7 @@ jobs:
           cd "$RUNNER_TEMP"
           wheel=$(find "$RUNNER_TEMP/wheels" -name '*.whl')
           "$RUNNER_TEMP/installed/bin/python" "$source/tools/verify_installation.py" --wheel "$wheel"
-          PYTHONPATH="$source" CO2_PARITY_BIN="$GITHUB_WORKSPACE/target/release/examples/python_sdk_parity" "$RUNNER_TEMP/installed/bin/python" -m unittest discover -s "$source/python_tests" -v
+          PYTHONPATH="$source" CO2_EQ_PARITY_BIN="$GITHUB_WORKSPACE/target/release/examples/python_sdk_parity" CO2_PARITY_BIN="$GITHUB_WORKSPACE/target/release/examples/python_sdk_parity" "$RUNNER_TEMP/installed/bin/python" -m unittest discover -s "$source/python_tests" -v
           "$RUNNER_TEMP/installed/bin/python" "$source/examples/quickstart.py"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -118,11 +118,13 @@ jobs:
           components: rustfmt, clippy
       - run: python -m pip install --require-hashes -r requirements/build.txt
       - run: cargo test --locked --features persistence-sqlite
-      - run: cargo clippy --locked --all-targets --features persistence-sqlite -- -D warnings
+      - name: Validate integrated equivalence without repeating accepted crash campaigns
+        run: cargo test --locked --features experimental-durable-equivalence --lib equivalence -- --skip fault_qualification --skip sigkill
+      - run: cargo clippy --locked --all-targets --features experimental-durable-equivalence -- -D warnings
       - run: cargo test --locked --manifest-path crates/provider-host/Cargo.toml
       - run: cargo test --locked --manifest-path crates/provider-spi/Cargo.toml
       - run: cargo test --locked --manifest-path providers/bounded-expression/Cargo.toml
-      - run: cargo build --locked --release --features persistence-sqlite --examples
+      - run: cargo build --locked --release --features experimental-durable-equivalence --examples
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: reviewed-source
@@ -149,7 +151,7 @@ jobs:
         run: |
           python -m pip install --require-hashes -r requirements/test.txt
           python -m pip install "$RUNNER_TEMP/wheels/persistence-reference/"*.whl wasmtime==51.0.0 langgraph==1.2.24
-          CO2_PARITY_BIN="$PWD/target/release/examples/python_sdk_parity" CO2_DURABLE_PARITY_BIN="$PWD/target/release/examples/durable_restart" python -m pytest python_tests provider_tests wasmtime_tests -q --basetemp "$(mktemp -d)"
+          CO2_EQ_PARITY_BIN="$PWD/target/release/examples/python_sdk_parity" CO2_PARITY_BIN="$PWD/target/release/examples/python_sdk_parity" CO2_DURABLE_PARITY_BIN="$PWD/target/release/examples/durable_restart" python -m pytest python_tests provider_tests wasmtime_tests -q --basetemp "$(mktemp -d)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: native-${{ matrix.label }}
@@ -195,6 +197,27 @@ jobs:
             --out "$RUNNER_TEMP/audits" \
             --tool-manifest "$RUNNER_TEMP/cargo-deny-0.22.2/Cargo.toml"
       - run: python -m pip_audit -r requirements/build.txt -r requirements/test.txt -r requirements/audit.txt --require-hashes --format json --output "$RUNNER_TEMP/audits/tooling-advisories.json"
+      - name: Audit every locked optional Python package
+        run: |
+          python - <<'PYTHON'
+          import os
+          from pathlib import Path
+          import tomllib
+          packages = tomllib.loads(Path("uv.lock").read_text())["package"]
+          lines = []
+          for package in packages:
+              if "registry" not in package.get("source", {}):
+                  continue
+              archives = [*package.get("wheels", []), *([package["sdist"]] if "sdist" in package else [])]
+              hashes = sorted({archive["hash"] for archive in archives})
+              if not hashes:
+                  raise ValueError("locked registry package has no archive hashes")
+              lines.append(package["name"] + "==" + package["version"] + "".join(" --hash=" + value for value in hashes))
+          Path(os.environ["RUNNER_TEMP"], "audits", "optional-requirements.txt").write_text("\n".join(lines) + "\n")
+          PYTHON
+          python -m pip_audit --no-deps --disable-pip --require-hashes \
+            -r "$RUNNER_TEMP/audits/optional-requirements.txt" \
+            --format json --output "$RUNNER_TEMP/audits/optional-advisories.json"
       - name: Upload dependency audit evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

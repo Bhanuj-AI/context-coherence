@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "context-coherence"
-version = "0.1.1"
+version = "0.2.0"
 description = "Dependency-aware context validity and selective recomputation for AI agents and long-running computational workflows."
 authors = [
     { name = "Bhanuj.AI", email = "contact@bhanuj.ai" }
@@ -40,11 +40,11 @@ dependencies = []
 
 [project.optional-dependencies]
 wasmtime-reference = ["wasmtime==51.0.0"]
-langgraph = ["langgraph==1.2.24"]
+langgraph = ["langgraph==1.2.24", "langsmith==0.16.11", "langgraph-sdk==0.4.16"]
 claude-agents = ["claude-agent-sdk==0.2.189", "python-dotenv>=1,<2"]
 google-adk = ["google-adk==2.15.1"]
 openai-agents = ["openai-agents==0.20.0", "python-dotenv>=1,<2"]
-llm-example = ["langgraph==1.2.24", "openai>=1.100,<3", "python-dotenv>=1,<2"]
+llm-example = ["langgraph==1.2.24", "langsmith==0.16.11", "langgraph-sdk==0.4.16", "openai>=1.100,<3", "python-dotenv>=1,<2"]
 
 [tool.maturin]
 # Optional path dependencies must also be present in a base-feature source distribution.

@@ -1,12 +1,30 @@
-# Configure Native Dependency Equivalence
+# Configure Dependency Equivalence
 
-Dependency equivalence is an optional **Rust in-memory** capability. Build Core with
+Dependency equivalence is  for v0.2.0: supported opt-in native/Python in-memory contracts and experimental fresh durable authorities. It is not available in published v0.1.1. Build Core with
 `--features dependency-equivalence` and create a fresh authority using
-`Coherence::with_dependency_equivalence`. It is disabled for ordinary constructors,
-Python SDK installations and durable authorities. Existing dependency strategies,
+`Coherence::with_dependency_equivalence`. It is disabled for ordinary constructors and ordinary durable authorities. Existing dependency strategies,
 assurance classifications and strict defaults remain unchanged.
 
+## Availability
+
+| Distribution | Dependency Equivalence |
+|---|---|
+| Published Python SDK v0.1.1 | Not available |
+| v0.2.0 Rust/Python memory | Supported opt-in contracts; release candidate not published |
+| v0.2.0 Python SDK | Explicit memory and experimental durable entrypoints |
+| Durable authorities | Fresh experimental stores only; optional persistence build |
+| Source framework integration | LangGraph deterministic contract forwarding; model adapters use host SDK consumers |
+
+Enable Rust feature `dependency-equivalence` and create a fresh in-memory authority
+with `Coherence::with_dependency_equivalence(LifecycleConfig::default(), EquivalenceLimits::default())`.
+Ordinary constructors preserve strict defaults. The source SDK uses explicit factories; the optional persistence native build enables its durable path. This is not a provider SPI capability.  release version is 0.2.0; publication remains separately gated. See [typed Python API](python-sdk.md#configure-dependency-equivalence).
+
 ## Dependency Semantics
+
+Semantics identify which dependency changes matter; strategies select each output’s
+inputs. Execution classifications constrain replay, while assurance describes capture
+strength. These dimensions are independent. Byte equivalence does not strengthen
+assurance or establish isolation.
 
 `ArtifactVersion` is the default: replacing an artifact or advancing its current
 supporting provenance makes its consumers stale. `ExactBytes` explicitly permits a
@@ -40,10 +58,10 @@ Each output tracks:
 
 | Coordinate | Advancement |
 |---|---|
-| Artifact generation | Every successful replacement execution |
-| Value revision | Every byte change versus the previous successful output |
-| Continuity epoch | Every publication or changed supporting continuity witness |
-| Mandatory guard revision | Mandatory closure changes or inherited guard-history changes through any previous effective artifact edge |
+| G — Artifact generation | Every successful replacement execution |
+| V — Value revision | Every byte change versus the previous successful output |
+| C — Continuity epoch | Every publication or changed supporting continuity witness |
+| M — Mandatory guard revision | Mandatory closure changes or inherited guard-history changes through any previous effective artifact edge |
 
 A→B→A values advance value revision twice. Mandatory-control add/remove transitions
 remain fenced even if an intermediate strict consumer skips both transitions:
@@ -137,10 +155,12 @@ Dropping the last owner releases the authority. `close()` prevents further acces
 its state remains allocated until owners are dropped. Defaults do not promise bounded
 total memory, and resources/output slots retain their floors for the authority lifetime.
 
-There is no durable encoding, migration or recovery of this capability. Existing
-durable constructors remain strict; private image capture and preparation reject
-memory-equivalence state. Python SDKs, framework adapters and provider SPI types
-are unchanged and do not expose the new feature.
+Experimental native SQLite encoding and recovery are separately gated behind
+`experimental-durable-equivalence` and explicit fresh/open constructors. Ordinary durable
+authorities remain strict, and there is no strict-to-equivalence conversion. Comprehensive
+crash/fault qualification remains incomplete. See [durable equivalence](durable-equivalence.md)
+for codec compatibility, atomic admission and boot-local reconciliation requirements.
+The source Python bridge exposes these native contracts. Source LangGraph forwards optional deterministic contracts; model adapters and provider SPI types remain unchanged.
 
 Exact byte comparison and native cross-checking add CPU and mutex work. Long
 chains and large equal payloads require workload-specific measurement; no new
@@ -159,9 +179,7 @@ The demonstration uses synthetic deterministic byte values, an immutable consume
 a strict descendant, a human record and an irreversible-operation record. It performs
 no external financial operation, model call or automatic recomputation.
 
-Deferred gates include durable codecs and crash recovery,
-SDK/provider API review and focused payload/graph/lock measurements. These require
-separate approval before exposure.
+The accepted macOS and Linux ARM64 qualification and previous x86_64 strict persistence evidence support source SDK integration. The equivalence-specific native x86_64 fault campaign remains unexecuted and is not a blocker for this integration. Framework integration is complete. Final release/platform qualification remains separately gated; no new provider contract is introduced.
 
 ## Reconcile Without Preview
 
@@ -180,3 +198,38 @@ SDK flag or distribution variant. The production-library performance workload in
 `examples/native_performance.rs` uses the same synthetic scenario as native tests
 without their profiling hooks or reference oracles. See [performance guidance](performance.md)
 for measured costs and remaining limits.
+
+## Lending Continuity
+
+A synthetic employment-status change makes eligibility stale. The host reruns that
+assessment and publishes identical `eligible` bytes in a new artifact. A deterministic
+fee calculation with a valid ExactBytes contract can explicitly reconcile support
+without executing again. Its artifact ID, original attempt and invocation remain
+immutable. A new witness identifies the current eligibility artifact as support.
+
+A strict descendant sees the fee's changed C and remains stale. Human approval
+requires **REVALIDATE**; irreversible funding requires **ESCALATE**. Reusing a
+historical action record never authorises a new action. ExactBytes is unavailable
+to human, probabilistic, side-effecting, irreversible, observation and unknown consumers.
+Successfully published probabilistic data can be an upstream value producer, but
+its recomputation still requires explicit planning policy.
+
+| Upstream transition | ArtifactVersion consumer | ExactBytes deterministic consumer |
+|---|---|---|
+| No context change | Reusable if execution prerequisites permit | Reusable if execution prerequisites permit |
+| Stale, awaiting recomputation | Stale | Ineligible until upstream successfully completes |
+| Recomputed, identical bytes, unchanged mandatory history | Stale | Explicit reconciliation eligible |
+| Recomputed, changed bytes | Stale | Ineligible; value revision changed |
+| Mandatory control add/remove or version ABA | Stale | Ineligible; mandatory guard history changed |
+| Supporting witness changes | Strict descendant stale | Reassess current complete support; no automatic reconciliation |
+| Captured context changes during execution | Late publication rejected | Late publication rejected even if bytes match |
+
+Context validity and execution-aware reuse eligibility remain separate. A valid
+context with blocked or unknown prerequisites does not imply reusable work.
+Mandatory control changes propagate through strict and exact edges across multiple
+intermediate computations, even when those computations skip both sides of an ABA
+transition. This follows affected dependency paths, without global invalidation.
+
+See [interactive native benchmarks](https://co2.bhanuj.ai/benchmarks#dependency-equivalence) and the [Rust-backed browser simulation](https://co2.bhanuj.ai/playground) for measured examples.
+
+See [framework integration](framework-equivalence.md) for explicit host reconciliation and checkpoint boundaries.

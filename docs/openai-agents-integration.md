@@ -60,3 +60,19 @@ The adapter uses [public Runner APIs](https://openai.github.io/openai-agents-pyt
 The default synthetic workflow records **eligibility 2, credit 1, recommendation 2**, plus a separate deliberately late attempt. These are executed mock-boundary counts, not billing or live-provider performance measurements. Credit retains its artifact; replacements get new attempt/artifact identities. Stale approval requires `REVALIDATE`; irreversible funding requires `ESCALATE` and funding execution stays zero. The host explicitly enables probabilistic recomputation for the reasoning demonstration. Without that policy, stale reasoning blocks.
 
 Check versions, complete accessible context, output schema and current artifact bindings before using results. Session IDs correlate process-local state; they are not authorization credentials. Rejected late results need fresh current context and new identities when eligible. A source update after a successful check can still occur; no adapter locks external source systems. See [execution semantics](concepts.md#separate-freshness-from-execution-eligibility), [failure handling](operations.md) and [lifecycle cleanup](lifecycle-management.md#framework-responsibilities).
+
+
+## Integrate Explicit Equivalence
+
+No adapter change is required. Inject an equivalence-enabled authority through
+`coherence=core`; keep actual model executions probabilistic. Register deterministic
+application consumers of successfully published agent artifacts with the public SDK's
+`begin_contracted`, then explicitly assess/reconcile them through that same authority.
+The adapter's session plan excludes application-owned consumers; use `core.plan()`
+for those computations. Existing execution classifications remain trusted host inputs.
+
+[Integration contracts and executable validation](framework-equivalence.md) explain
+mixed semantics, mandatory controls, original records/current witnesses and lifecycle.
+Live durable injection is supported within the existing native recovery boundary;
+reopening a store never restores a framework session or checkpoint. These source APIs
+are absent from published v0.1.1 wheels. RuntimeObservedFallback is unchanged.

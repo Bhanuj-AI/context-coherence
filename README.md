@@ -187,6 +187,21 @@ Learn how source versions, immutable results and execution attempts fit together
 
 [Build the mental model](docs/concepts.md). Plans classify work; they neither execute it nor grant authorization.
 
+### Dependency Equivalence — 0.2.0
+
+Dependency Equivalence adds trusted deterministic ExactBytes contracts alongside
+strict ArtifactVersion semantics. Provenance Continuity records current support in
+immutable witnesses without rewriting execution history. Mandatory Guard Protection
+preserves control transitions across identical bytes and intermediate computations.
+
+Published Python SDK v0.1.1 and its framework integrations do not expose
+this capability.  v0.2.0 adds supported opt-in in-memory equivalence and
+experimental fresh-store durable equivalence, with [framework integration](docs/framework-equivalence.md)
+and LangGraph deterministic contract forwarding. It is not published yet. Native source requires feature `dependency-equivalence` and a fresh
+`Coherence::with_dependency_equivalence` authority; ordinary constructors remain strict.
+See [native contracts and lifecycle](docs/dependency-equivalence.md),
+[performance evidence](docs/performance.md) and [interactive native charts](https://co2.bhanuj.ai/benchmarks#dependency-equivalence).
+
 ## 04 — Build
 
 [Build a dependency-aware workflow](docs/examples.md), then choose an optional integration:
@@ -209,3 +224,10 @@ Frameworks keep orchestration. Co2 uses the same dependency authority across int
 [Documentation index](docs/README.md) · [Contribute](CONTRIBUTING.md) · [Report security issues](SECURITY.md)
 
 **Maintainer:** [Bhanuj.AI](https://bhanuj.ai) · contact@bhanuj.ai. **License:** [Apache-2.0](LICENSE), with [project attribution](NOTICE) and [third-party notices](THIRD_PARTY_NOTICES.md).
+
+### Experimental Durable Equivalence
+
+Fresh native SQLite authorities can opt into experimental dependency-equivalence
+storage through `experimental-durable-equivalence`. Existing strict stores are not
+converted.  v0.2.0 exposes explicit memory and experimental durable equivalence factories. Published v0.1.1 artifacts remain unchanged; see the [typed API](docs/python-sdk.md#configure-dependency-equivalence).
+See [storage compatibility and recovery requirements](docs/durable-equivalence.md).

@@ -117,3 +117,39 @@ The [shared native workload](../examples/native_performance.rs) links the produc
 library. Its explicit configuration uses `CO2_BENCH_*` variables and requires an output
 path. See [native contracts](dependency-equivalence.md) for direct-call handling and
 scoped/full audit boundaries. Timed workloads are not automatically executed in CI.
+
+## Preserve Benchmark Cohorts
+
+These dependency-equivalence measurements concern their recorded native Rust builds,
+not newly built v0.2.0 wheels. Published v0.1.1 lacks equivalence; v0.2.0 adds
+opt-in memory SDK/framework support and experimental durable factories. Native and
+durable performance cohorts remain separate.
+[Interactive charts and curated downloads](https://co2.bhanuj.ai/benchmarks#dependency-equivalence)
+preserve all 213 optimisation configuration aggregates (639 trials), including losses
+against cheap ordinary recomputation. Production-library ratios use summed refresh-cycle
+elapsed, while eight-worker comparisons use the separate concurrent phase. Instrumented
+allocation/lock diagnostics are explicitly separated. Historical before/after worktrees
+were uncommitted: recorded per-file hashes, not current main alone, identify measured inputs.
+
+## Experimental Durable Equivalence Measurements
+
+A separate native SQLite campaign measured 45 fresh-process trials across small/large
+chains, high fan-in, 10 ms synthetic work and retained history. It compares ordinary
+strict, equivalence-enabled strict and ExactBytes durable authorities using unchanged
+DELETE/EXTRA/full-fsync durability. These results are not pooled with in-memory cohorts.
+
+In the measured profiles, ExactBytes produced 1.19–2.32× end-to-end ratios against
+ordinary Strict, including transaction and reconciliation costs. Enabled Strict was
+approximately 1–8% slower. High-fan-in ExactBytes increased logical section writes despite
+finishing sooner; immutable provenance and retained support add storage/memory cost.
+Three trials on one macOS ARM64/APFS host establish neither a universal break-even nor
+production capacity. The in-memory break-even estimate does not transfer to SQLite.
+
+Transaction quantiles include commit and use bounded recent committed samples. Peak
+process RSS includes SQLite, setup and recovery. Logical bytes are encoded payload
+writes, not device traffic. See [experimental storage and qualification limits](durable-equivalence.md).
+This is an opt-in Rust source experiment, not a supported Python or wheel capability.
+
+## Inspect Accepted Measurement Inventory
+
+[Machine-readable benchmark inventory](benchmark-inventory.json) separates published selective recomputation, preliminary native equivalence, native optimisation, experimental durable operation and witness lifecycle. It preserves aggregate values, workload parameters, hardware, baseline boundaries and source-summary hashes. None is a new 0.2.0 wheel benchmark. Publication review remains separate; derived estimates are labelled.

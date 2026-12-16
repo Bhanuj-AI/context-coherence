@@ -1,6 +1,8 @@
 """Framework-independent context coherence backed by the authoritative Rust core."""
 from ._api import Coherence, ScopedContext
 from ._models import (
+    ContextContinuityChanged,
+    DependencySemantics, TrustedOutputContract, EquivalenceLimits, OutputCoordinates, ArtifactBinding, ContinuityWitness, ValidityBasisKind, ValidityBasis, CurrentValidity, ReuseRejection, ReuseEligibilityKind, ReuseEligibility, ReuseAssessment, ReconciliationKind, ReconciliationOutcome, EquivalenceStatistics,
     AuthorityReadiness, AuthorityStatus, HistoricalArtifact, HistoricalAttempt, HistoricalAttemptState, StorageStatistics,
     IdentityKind, ReservedIdentity, RetentionPolicy, LifecycleConfig, EngineStatistics, LifecycleStatistics, CapacityUsage,
     BrokerAccess, ExecutionEvidenceProvenance, Artifact, ArtifactDependency, ArtifactRef, ArtifactStatus, ArtifactSuperseded,
@@ -12,6 +14,7 @@ from ._models import (
     VersionChange,
 )
 from ._native import (
+    EquivalenceError, EquivalenceDisabledError, InvalidContractError, UnsupportedEquivalenceLifecycleError, ReuseIneligibleError,
     persistence_available,
     AuthorityClosedError, ForkedAuthorityError, StorageError, StoreInUseError, UnsupportedStorageError, RecoveryRequiredError, InvalidReconciliationError, StorageCapacityError, StorageRolledBackError, AuthorityFaultedError, PersistenceUnavailableError,
     AbandonedAttemptError, InvalidIdentityError, CapacityExceededError,
@@ -23,6 +26,8 @@ from ._native import (
 )
 
 __all__ = [
+    "ContextContinuityChanged",
+    "DependencySemantics", "TrustedOutputContract", "EquivalenceLimits", "OutputCoordinates", "ArtifactBinding", "ContinuityWitness", "ValidityBasisKind", "ValidityBasis", "CurrentValidity", "ReuseRejection", "ReuseEligibilityKind", "ReuseEligibility", "ReuseAssessment", "ReconciliationKind", "ReconciliationOutcome", "EquivalenceStatistics", "EquivalenceError", "EquivalenceDisabledError", "InvalidContractError", "UnsupportedEquivalenceLifecycleError", "ReuseIneligibleError",
     "persistence_available",
     'AuthorityClosedError', 'ForkedAuthorityError', 'StorageError', 'StoreInUseError', 'UnsupportedStorageError', 'RecoveryRequiredError', 'InvalidReconciliationError', 'StorageCapacityError', 'StorageRolledBackError', 'AuthorityFaultedError', 'PersistenceUnavailableError', 'AuthorityReadiness', 'AuthorityStatus', 'HistoricalArtifact', 'HistoricalAttempt', 'HistoricalAttemptState', 'StorageStatistics',
     "IdentityKind", "ReservedIdentity", "RetentionPolicy", "LifecycleConfig", "EngineStatistics", "LifecycleStatistics", "CapacityUsage",

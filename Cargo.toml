@@ -1,6 +1,6 @@
 [package]
 name = "co2-core"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.95"
 publish = false
@@ -22,8 +22,10 @@ libc = { version = "=0.2.191", optional = true }
 [features]
 # Test-only native profiling; no production hooks or dependencies.
 native-bench-instrumentation = []
-# Native-only, opt-in in-memory value contracts; not forwarded by Python.
+# Opt-in in-memory value contracts; the Python bridge forwards this feature.
 dependency-equivalence = []
+# Experimental SQLite equivalence; forwarded by the optional Python persistence build.
+experimental-durable-equivalence = ["dependency-equivalence", "persistence-sqlite"]
 # Unsupported native validation harness only; not forwarded by the SDK.
 durable-authority-tests = ["persistence-sqlite", "provider-admission"]
 persistence-sqlite = ["dep:rusqlite", "dep:sha2", "dep:libc", "provider-admission"]

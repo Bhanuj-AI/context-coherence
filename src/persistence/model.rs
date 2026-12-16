@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) const SCHEMA_VERSION: u64 = 1;
 pub(crate) const RECORD_CODEC: u64 = 2;
+pub(crate) const EQUIVALENCE_RECORD_CODEC: u64 = 3;
 pub(crate) const IDENTITY_CODEC: u64 = 2;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct IdentityContext {
@@ -116,6 +117,8 @@ pub(crate) struct LifecycleImage {
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct DomainImage {
+    #[cfg(feature = "dependency-equivalence")]
+    pub equivalence: Option<crate::equivalence::EquivalenceState>,
     pub identity: IdentityContext,
     pub resources: BTreeMap<ResourceId, Observation>,
     pub computations: BTreeMap<ComputationId, ComputationImage>,
@@ -132,7 +135,9 @@ impl DomainImage {
     pub fn capture(s: &State<SalsaEngine>, mut identity: IdentityContext) -> Result<Self> {
         #[cfg(feature = "dependency-equivalence")]
         require(
-            s.equivalence.is_none(),
+            s.equivalence.is_none()
+                || (cfg!(feature = "experimental-durable-equivalence")
+                    && s.lifecycle.namespace.is_some()),
             "in-memory equivalence cannot be serialized",
         )?;
         identity.captured_memory_scope = if let Some(namespace) = s.lifecycle.namespace {
@@ -166,6 +171,16 @@ impl DomainImage {
             })
             .collect::<std::result::Result<_, crate::Error>>()?;
         let image = Self {
+            #[cfg(feature = "dependency-equivalence")]
+            equivalence: {
+                let eq = s.equivalence.clone();
+                #[cfg(test)]
+                let eq = eq.map(|mut state| {
+                    state.fail_reconcile = false;
+                    state
+                });
+                eq
+            },
             identity,
             resources: s.resources.clone(),
             computations,
@@ -262,7 +277,23 @@ impl DomainImage {
             capacity_rejections: l.capacity_rejections,
         }
     }
+    pub(crate) fn record_codec(&self) -> u64 {
+        #[cfg(feature = "dependency-equivalence")]
+        if self.equivalence.is_some() {
+            return EQUIVALENCE_RECORD_CODEC;
+        }
+        RECORD_CODEC
+    }
     pub fn validate(&self) -> Result<()> {
+        #[cfg(feature = "dependency-equivalence")]
+        if let Some(eq) = &self.equivalence {
+            require(
+                cfg!(feature = "experimental-durable-equivalence")
+                    && self.identity.captured_memory_scope == 0,
+                "experimental durable equivalence required",
+            )?;
+            let _ = eq;
+        }
         // Validate persisted capacities through the same Core checks. The copy's
         // diagnostic increments are discarded on invalid storage.
         let mut bounds = self.replay_state();
@@ -661,6 +692,10 @@ impl DomainImage {
             self.lifecycle.legacy.iter().all(|(_, s)| !s.is_empty()),
             "empty legacy identity",
         )?;
+        #[cfg(feature = "dependency-equivalence")]
+        if let Some(eq) = &self.equivalence {
+            super::equivalence::validate(self, eq)?;
+        }
         Ok(())
     }
     fn validate_dependencies(&self, deps: &[Dependency]) -> Result<BTreeSet<DependencyRef>> {

@@ -2,6 +2,8 @@
 #![allow(dead_code)] // Private compatibility/test image helpers are not all used in every build.
 mod codec;
 pub(crate) mod driver;
+#[cfg(feature = "dependency-equivalence")]
+mod equivalence;
 pub(crate) mod model;
 pub(crate) mod ownership;
 mod prepared;
@@ -48,3 +50,6 @@ mod authority_tests;
 mod performance;
 #[cfg(all(test, feature = "provider-admission"))]
 mod recovery_tests;
+
+#[cfg(all(test, feature = "experimental-durable-equivalence"))]
+mod equivalence_tests;

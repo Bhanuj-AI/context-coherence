@@ -9,12 +9,13 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import tomllib
 import unittest
 import zipfile
 from tools.check_release import audit, check_path
 
 
-def candidate(directory: Path, *, version: str = "0.1.1", variant: str = "base") -> Path:
+def candidate(directory: Path, *, version: str = "0.2.0", variant: str = "base") -> Path:
     prefix = "context_coherence-" + version + ".dist-info/"
     contents = {
         prefix + "METADATA": ("Metadata-Version: 2.4\nName: context-coherence\nVersion: " + version + "\n").encode(),
@@ -35,6 +36,46 @@ def candidate(directory: Path, *, version: str = "0.1.1", variant: str = "base")
 
 
 class DistributionContracts(unittest.TestCase):
+    def test_release_versions_and_all_local_path_requirements_agree(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        version = tomllib.loads((root / "pyproject.toml").read_text())["project"]["version"]
+        self.assertEqual(version, "0.2.0")
+        from tools.audit_dependencies import MANIFESTS
+        for name in MANIFESTS:
+            data = tomllib.loads((root / name).read_text())
+            self.assertEqual(data["package"]["version"], version, name)
+            for section in ["dependencies", "dev-dependencies"]:
+                for dep in data.get(section, {}).values():
+                    if isinstance(dep, dict) and "path" in dep:
+                        self.assertEqual(dep["version"], "=" + version, name)
+        lock = tomllib.loads((root / "uv.lock").read_text())
+        self.assertEqual(next(x["version"] for x in lock["package"] if x["name"] == "context-coherence"), version)
+
+    def test_existing_release_jobs_execute_equivalence_parity_and_installation(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        for name in ["release-candidate.yml", "python-sdk.yml"]:
+            text = (root / ".github/workflows" / name).read_text()
+            self.assertIn("CO2_EQ_PARITY_BIN", text)
+            self.assertIn("--features dependency-equivalence --example python_sdk_parity", text)
+        text = (root / ".github/workflows/release-candidate.yml").read_text()
+        self.assertIn("--features experimental-durable-equivalence --lib equivalence", text)
+        self.assertIn("tools/verify_installation.py", text)
+        self.assertIn("Audit every locked optional Python package", text)
+        self.assertIn("--no-deps --disable-pip --require-hashes", text)
+
+    def test_equivalence_keeps_base_sqlite_free_and_native_variants_distinct(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        binding = tomllib.loads((root / "bindings/python/Cargo.toml").read_text())
+        base = binding["dependencies"]["co2-core"]["features"]
+        self.assertIn("dependency-equivalence", base)
+        self.assertNotIn("persistence-sqlite", base)
+        self.assertNotIn("experimental-durable-equivalence", base)
+        self.assertEqual(binding["features"]["default"], [])
+        self.assertIn("co2-core/experimental-durable-equivalence", binding["features"]["persistence"])
+        package = tomllib.loads((root / "pyproject.toml").read_text())
+        self.assertEqual(package["project"]["dependencies"], [])
+        self.assertEqual(package["tool"]["maturin"]["features"], ["extension-module"])
+
     def test_feature_wheel_cannot_use_indistinguishable_base_version(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = candidate(Path(directory), variant="persistence")
@@ -43,7 +84,7 @@ class DistributionContracts(unittest.TestCase):
 
     def test_valid_local_version_and_provenance_binding(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            path = candidate(Path(directory), version="0.1.1+native.persistence", variant="persistence")
+            path = candidate(Path(directory), version="0.2.0+native.persistence", variant="persistence")
             self.assertEqual(audit(path, []), 4)
             data = json.loads(path.with_suffix(".build.json").read_text());data["artifact_sha256"] = "0" * 64
             path.with_suffix(".build.json").write_text(json.dumps(data))
