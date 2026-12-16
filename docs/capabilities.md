@@ -51,3 +51,24 @@ Co2 does not provide automatic execution, arbitrary host-code isolation, externa
 Package publication and universal platform readiness are not asserted. Reproduce the commands in the [SDK guide](python-sdk.md), [provider guide](provider-development.md) and [framework test guide](../agent_frameworks_tests/README.md) for your configuration.
 
 The EBS-backed x86_64 qualification validates cooperative ownership, real process death/SIGKILL and recovery, transaction/fault boundaries, reconciliation and replay on the specified filesystem. It does not validate physical power loss, EBS service failure/availability, snapshot rollback, cloned lineages or instance-local physical media. Filesystem/mount checks cannot establish backing-device durability. The private mount namespace used by the validation harness is test infrastructure, not a Co2 runtime or isolation feature.
+
+## Availability
+
+| Distribution | Dependency Equivalence |
+|---|---|
+| Published Python SDK v0.1.1 | Not available |
+|  v0.2.0 Rust/Python memory | Supported opt-in contracts; release candidate not published |
+|  v0.2.0 Python SDK | Explicit opt-in memory and experimental durable factories |
+| Durable authorities | Experimental native/source SDK factories; optional persistence build |
+| Source framework integration | Optional LangGraph contract forwarding; existing model adapters consume injected authorities with host SDK deterministic consumers |
+
+Enable Rust feature `dependency-equivalence` and create a fresh in-memory authority
+with `Coherence::with_dependency_equivalence(LifecycleConfig::default(), EquivalenceLimits::default())`.
+Ordinary constructors preserve strict defaults. Source Python APIs use explicit factories and the existing optional persistence native build. This is not a provider SPI capability; the  version is 0.2.0, not yet published.
+
+See [dependency equivalence](dependency-equivalence.md) for frozen contracts, revision floors and lifecycle limitations.
+
+Experimental native durable equivalence additionally requires
+`experimental-durable-equivalence`, fresh equivalence stores and explicit recovery
+acknowledgment. No strict-store conversion or published durable-equivalence package is provided. See
+[compatibility and qualification limits](durable-equivalence.md).

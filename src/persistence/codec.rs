@@ -361,20 +361,65 @@ fields!(
     engine_rebuilds,
     capacity_rejections
 );
-fields!(
-    DomainImage,
-    identity,
-    resources,
-    computations,
-    slots,
-    records,
-    attempts,
-    lifecycle,
-    providers,
-    workloads,
-    next_workload,
-    executions
-);
+impl Wire for DomainImage {
+    fn put(&self, w: &mut Writer) {
+        self.identity.put(w);
+        self.resources.put(w);
+        self.computations.put(w);
+        self.slots.put(w);
+        self.records.put(w);
+        self.attempts.put(w);
+        self.lifecycle.put(w);
+        self.providers.put(w);
+        self.workloads.put(w);
+        self.next_workload.put(w);
+        self.executions.put(w);
+        #[cfg(feature = "dependency-equivalence")]
+        if let Some(eq) = &self.equivalence {
+            1u64.put(w);
+            eq.put(w);
+        }
+    }
+    fn get(r: &mut Reader<'_>) -> Result<Self> {
+        let identity = Wire::get(r)?;
+        let resources = Wire::get(r)?;
+        let computations = Wire::get(r)?;
+        let slots = Wire::get(r)?;
+        let records = Wire::get(r)?;
+        let attempts = Wire::get(r)?;
+        let lifecycle = Wire::get(r)?;
+        let providers = Wire::get(r)?;
+        let workloads = Wire::get(r)?;
+        let next_workload = Wire::get(r)?;
+        let executions = Wire::get(r)?;
+        #[cfg(feature = "dependency-equivalence")]
+        let equivalence = if r.position == r.data.len() {
+            None
+        } else {
+            require(
+                cfg!(feature = "experimental-durable-equivalence"),
+                "unsupported equivalence format",
+            )?;
+            require(u64::get(r)? == 1, "equivalence codec version")?;
+            Some(Wire::get(r)?)
+        };
+        Ok(Self {
+            identity,
+            resources,
+            computations,
+            slots,
+            records,
+            attempts,
+            lifecycle,
+            providers,
+            workloads,
+            next_workload,
+            executions,
+            #[cfg(feature = "dependency-equivalence")]
+            equivalence,
+        })
+    }
+}
 impl Wire for AttemptImage {
     fn put(&self, w: &mut Writer) {
         match self {
@@ -394,6 +439,86 @@ impl Wire for AttemptImage {
             2 => Ok(Self::Failed),
             3 => Ok(Self::Abandoned),
             _ => Err(FoundationError::Invalid("attempt tag")),
+        }
+    }
+}
+
+#[cfg(feature = "dependency-equivalence")]
+mod equivalence_codec {
+    use super::*;
+    use crate::equivalence::*;
+    units!(DependencySemantics,0=>DependencySemantics::ArtifactVersion,1=>DependencySemantics::ExactBytes);
+    fields!(
+        TrustedOutputContract,
+        output,
+        artifact_inputs,
+        mandatory_controls
+    );
+    fields!(
+        OutputCoordinates,
+        artifact_generation,
+        value_revision,
+        continuity_epoch,
+        mandatory_guard_revision
+    );
+    fields!(ArtifactBinding, artifact, coordinates);
+    fields!(
+        ContinuityWitness,
+        artifact,
+        previous_epoch,
+        epoch,
+        effective_dependencies,
+        artifact_bindings
+    );
+    fields!(EquivalenceLimits, max_witnesses, max_guard_entries);
+    fields!(Binding, dependencies, artifacts);
+    fields!(Published, coordinates, original, full, guards, contract);
+    fields!(Captured, full, contracts);
+    impl Wire for Guard {
+        fn put(&self, w: &mut Writer) {
+            match self {
+                Self::Resource(r, g) => {
+                    0u8.put(w);
+                    r.put(w);
+                    g.put(w)
+                }
+                Self::Prerequisite(s, g) => {
+                    1u8.put(w);
+                    s.put(w);
+                    g.put(w)
+                }
+            }
+        }
+        fn get(r: &mut Reader<'_>) -> Result<Self> {
+            match u8::get(r)? {
+                0 => Ok(Self::Resource(Wire::get(r)?, Wire::get(r)?)),
+                1 => Ok(Self::Prerequisite(Wire::get(r)?, Wire::get(r)?)),
+                _ => Err(FoundationError::Invalid("guard enum tag")),
+            }
+        }
+    }
+    impl Wire for EquivalenceState {
+        fn put(&self, w: &mut Writer) {
+            self.limits.put(w);
+            self.heads.put(w);
+            self.records.put(w);
+            self.pending.put(w);
+            self.controls.put(w);
+            self.witnesses.put(w);
+            self.reclaimed_witnesses.put(w);
+        }
+        fn get(r: &mut Reader<'_>) -> Result<Self> {
+            Ok(Self {
+                limits: Wire::get(r)?,
+                heads: Wire::get(r)?,
+                records: Wire::get(r)?,
+                pending: Wire::get(r)?,
+                controls: Wire::get(r)?,
+                witnesses: Wire::get(r)?,
+                reclaimed_witnesses: Wire::get(r)?,
+                #[cfg(test)]
+                fail_reconcile: false,
+            })
         }
     }
 }

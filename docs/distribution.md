@@ -4,7 +4,7 @@
 
 ## Install reviewed distributions
 
-The distribution name is **`context-coherence`**, the Python import namespace is **`co2`**, and the project brand is **Co2**. The base version is `0.1.1`. Only base wheels and the source distribution belong on the public index. Native feature builds retain distinct private `+native.*` versions; see [native variants and upgrade rules](installation.md#choose-native-features).
+The distribution name is **`context-coherence`**, the Python import namespace is **`co2`**, and the project brand is **Co2**. The release version is `0.2.0`; publication remains subject to the exact-commit qualification gates below. Only base wheels and the source distribution belong on the public index. Native feature builds retain distinct private `+native.*` versions; see [native variants and upgrade rules](installation.md#choose-native-features).
 
 Install a reviewed local wheel matching your interpreter and platform:
 
@@ -13,21 +13,21 @@ python -m pip install /path/to/the/matching.whl
 python tools/verify_installation.py --variant base --wheel /path/to/the/matching.whl
 ```
 
-Install the base package or an optional framework extra from PyPI:
+After approved v0.2.0 publication, install the base package or an optional framework extra from PyPI. Until then, use the reviewed local candidate wheel; these commands do not claim that v0.2.0 is already available:
 
 ```sh
-python -m pip install 'context-coherence==0.1.1'
-python -m pip install 'context-coherence[langgraph]==0.1.1'
-python -m pip install 'context-coherence[openai-agents]==0.1.1'
-python -m pip install 'context-coherence[google-adk]==0.1.1'
-python -m pip install 'context-coherence[claude-agents]==0.1.1'
+python -m pip install 'context-coherence==0.2.0'
+python -m pip install 'context-coherence[langgraph]==0.2.0'
+python -m pip install 'context-coherence[openai-agents]==0.2.0'
+python -m pip install 'context-coherence[google-adk]==0.2.0'
+python -m pip install 'context-coherence[claude-agents]==0.2.0'
 ```
 
 Extras install optional Python dependencies; they cannot activate persistence or native providers absent from a base wheel. Build requirements and local installation remain in the [installation guide](installation.md).
 
 ## Match supported platforms
 
-Every release bundle must contain all of the following interpreter-specific base wheels and one `context_coherence-0.1.1.tar.gz` source distribution:
+Every release bundle must contain all of the following interpreter-specific base wheels and one `context_coherence-0.2.0.tar.gz` source distribution:
 
 | Build/installation runner | Architecture | CPython / ABI pairs | Exact platform tag | Wheel count |
 | --- | --- | --- | --- | --- |
@@ -35,7 +35,7 @@ Every release bundle must contain all of the following interpreter-specific base
 | `ubuntu-24.04-arm` | ARM64 | Same four pairs | `manylinux_2_34_aarch64` | 4 |
 | `macos-26` | Apple Silicon | Same four pairs | `macosx_11_0_arm64` | 4 |
 
-Example: `context_coherence-0.1.1-cp314-cp314-manylinux_2_34_x86_64.whl`. Only standard GIL-enabled CPython 3.11–3.14 is in this matrix. There are no `abi3`, free-threaded, Windows, macOS Intel, musllinux or universal wheels. Configuring this matrix is not a claim that its unexecuted jobs passed. The [capability matrix](capabilities.md) defines the qualified runtime and storage boundaries.
+Example: `context_coherence-0.2.0-cp314-cp314-manylinux_2_34_x86_64.whl`. Only standard GIL-enabled CPython 3.11–3.14 is in this matrix. There are no `abi3`, free-threaded, Windows, macOS Intel, musllinux or universal wheels. Configuring this matrix is not a claim that its unexecuted jobs passed. The [capability matrix](capabilities.md) defines the qualified runtime and storage boundaries.
 
 `manylinux_2_34` promises a compatible glibc 2.34+ ABI on the named architecture, not glibc 2.17 / manylinux2014 or Alpine/musl portability. Retained native Linux artifacts have this tag and auditwheel reports identify GLIBC_2.34 requirements. The candidate must independently pass the same floor: mismatched tags or auditwheel reports block sealing. The publisher does not retag an artifact. A build on a newer host is not permission to claim an older manylinux floor. See [PyPA compatibility tags](https://packaging.python.org/en/latest/specifications/platform-compatibility-tags/#manylinux).
 
@@ -77,7 +77,7 @@ Publication is manual. The same validated artifact bytes must pass TestPyPI inst
 
 ## Audit Locked Components
 
-Install the pinned Rust scanner with `cargo install --locked cargo-deny --version 0.22.2`. Run `python tools/audit_dependencies.py --out /tmp/co2-audit` with a new output directory. Cargo-deny performs RustSec advisory, licence, source and dependency-ban checks; no other Rust advisory executable is required.
+Use the reviewed cargo-deny 0.22.2 build recipe in [candidate CI](../.github/workflows/release-candidate.yml), including the verified source archive and `tools/cargo-deny-0.22.2.lock`. The upstream crate lock is not the reviewed scanner toolchain. Run `python tools/audit_dependencies.py --out /tmp/co2-audit` with a new output directory. Cargo-deny performs RustSec advisory, licence, source and dependency-ban checks; no other Rust advisory executable is required.
 
 The runner covers every public Cargo lock: Core, Python bridge, provider host, provider SPI, expression provider and Wasmtime provider. It checks default/all-feature graphs, Core admission/persistence and all eight bridge variants (21 configurations). Metadata resolution is locked and no target filter is applied.
 
@@ -91,7 +91,7 @@ Known yanked packages remain visible; a warning is not silently converted into a
 
 `--offline` explicitly uses cached data with the configured freshness limit; missing/invalid advisory data fails.
 
-For scanner self-verification, pass `--tool-manifest` pointing to the installed `cargo-deny-0.22.2/Cargo.toml` in Cargo's registry source cache. Candidate CI requires this additional advisory check and complete scanner-lock coverage. Tool dependencies belong in a separate tooling inventory, not the Co2 product inventory. Optional Python packages and Python build/test tools retain their separate audit/licence requirements.
+For scanner self-verification, pass `--tool-manifest` pointing to the reviewed scanner source directory containing that exact lockfile; do not substitute the registry cache's upstream lock. Candidate CI requires this additional advisory check and complete scanner-lock coverage. Tool dependencies belong in a separate tooling inventory, not the Co2 product inventory. Optional Python packages and Python build/test tools retain their separate audit/licence requirements.
 
 Security-only runs do **not** regenerate product SBOMs. Use `--write-native-sbom` explicitly only when the independent native inventory needs updating. That CycloneDX 1.6 inventory covers all native features and target/build dependencies, bundled SQLite and Rust std; each wheel links its enabled subset. Retain the original product inventories and wheel provenance when reviewing tooling-only or documentation-only source changes. `THIRD_PARTY_NOTICES.md` and `LICENSES/` preserve bundled notices; optional Python packages retain their own distribution notices. Automated audit results are time-bound evidence, not a guarantee of vulnerability or secret absence.
 
@@ -100,3 +100,45 @@ A source archive refreshed after a tooling-only change has a new source hash. Pr
 Keep the exact source hashes, locks, source archive, wheel sidecars, native link reports, audit database revision, test results and SHA-256 artifact inventory together. Independently repeat builds before asserting byte reproducibility. Review proposed tracked files and available Git objects separately: an archive allowlist cannot sanitize existing repository history. A committed reviewed baseline, repository ownership, platform gates and explicit owner publication approval remain separate release prerequisites.
 
 Advisory behavior is documented in the [official cargo-deny guide](https://embarkstudios.github.io/cargo-deny/checks/advisories/index.html) and [configuration reference](https://embarkstudios.github.io/cargo-deny/checks/advisories/cfg.html). Release validation uses pinned 0.22.2; future tool upgrades require renewed coverage/rejection checks.
+
+
+## Review 0.2.0 Qualification
+
+The proposed version is `0.2.0`, not published. The base candidate includes in-memory
+equivalence without SQLite; `0.2.0+native.persistence.expression` remains a private
+variant with experimental durable equivalence. SPI 1.0, native feature identities,
+strict defaults and exact source/commit/security/publication gates are unchanged.
+The target public matrix remains standard CPython 3.11–3.14 on macOS ARM64 and Linux
+GNU ARM64/x86_64 (manylinux 2.34). A configured target or historical qualification is
+not a passing 0.2.0 wheel result. Candidate generation must use the actual reviewed
+source snapshot; existing 0.1.1/research wheels must never be relabelled.
+
+For equivalence-specific crash evidence, accepted macOS/APFS and Linux ARM64/ext4
+process-failure campaigns are reused. Existing strict x86_64 EBS/ext4 evidence remains
+supporting qualification; an unexecuted x86_64 equivalence fault campaign is not a
+release blocker. This does not broaden physical power-loss or storage guarantees.
+
+The LangGraph and LLM-example extras pin LangSmith 0.16.11 and LangGraph SDK 0.4.16
+to remove vulnerable orjson through upstream remediation. LangGraph remains 1.2.24.
+The existing candidate audit checks every locked optional package without advisory exemptions.
+
+
+Local qualification produced four macOS ARM64 base wheels (CPython 3.11–3.14),
+a macOS ARM64 persistence/expression wheel, and Linux ARM64 base and
+persistence/expression wheels (CPython 3.14). Clean-install, SDK, parity and affected
+framework checks passed. Linux wheels were audited as manylinux 2.34; durable Linux
+checks used the existing ext4 boundary, including SQLite temporary paths. These
+results do not substitute for the complete exact-commit GitHub release matrix.
+
+The optional dependency security blocker is closed: only LangSmith and LangGraph SDK
+were updated, removing orjson from the lock in favor of upstream meteorjson 3.13.0.
+The hashed optional-lock audit passes without advisory suppressions. LangSmith and
+LangGraph SDK declare MIT; meteorjson declares MPL-2.0 AND (Apache-2.0 OR MIT).
+These are separately installed optional packages, not code bundled into the base
+native library; downstream redistribution must retain their upstream licensing terms.
+
+Documentation changes after local qualification have a distinct source hash. Preserve
+original artifact sidecars and receipts, record the source delta, and qualify the
+committed source through the existing workflow before publication. Do not relabel
+local wheels as builds of a later documentation commit. Commit approval does not
+itself authorise pushing, merging, tagging or publishing.

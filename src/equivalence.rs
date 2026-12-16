@@ -122,12 +122,12 @@ pub(crate) enum Guard {
     Resource(ResourceId, u64),
     Prerequisite(Slot, u64),
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Binding {
     pub dependencies: Vec<Dependency>,
     pub artifacts: BTreeMap<ArtifactId, OutputCoordinates>,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Published {
     pub coordinates: OutputCoordinates,
     pub original: Binding,
@@ -135,12 +135,12 @@ pub(crate) struct Published {
     pub guards: BTreeSet<Guard>,
     pub contract: Option<TrustedOutputContract>,
 }
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Captured {
     pub full: BTreeMap<ArtifactId, OutputCoordinates>,
     pub contracts: BTreeMap<OutputId, TrustedOutputContract>,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct EquivalenceState {
     pub limits: EquivalenceLimits,
     pub heads: BTreeMap<Slot, OutputCoordinates>,
@@ -153,7 +153,7 @@ pub(crate) struct EquivalenceState {
     pub fail_reconcile: bool,
 }
 impl EquivalenceState {
-    fn new(limits: EquivalenceLimits) -> Self {
+    pub(crate) fn new(limits: EquivalenceLimits) -> Self {
         Self {
             limits,
             heads: BTreeMap::new(),

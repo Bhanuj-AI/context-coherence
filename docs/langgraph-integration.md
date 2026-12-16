@@ -97,3 +97,18 @@ Use the pinned LangGraph version and the [configuration matrix](capabilities.md)
 The default synthetic workflow records **eligibility 2, credit 1, recommendation 2**. Late-node rejection is exercised by the integration tests; this graph example changes status between completed node stages. These are executed mock-boundary counts, not billing or live-provider performance measurements. Credit retains its artifact; replacements get new attempt/artifact identities. Stale approval requires `REVALIDATE`; irreversible funding requires `ESCALATE` and funding execution stays zero. This graph example uses deterministic assessments. If the host substitutes probabilistic reasoning, stale reasoning blocks unless `PlanPolicy(allow_probabilistic_recomputation=True)` is explicitly supplied.
 
 Check versions, complete accessible context, output schema and current artifact bindings before using results. Session IDs correlate process-local state; they are not authorization credentials. Rejected late results need fresh current context and new identities when eligible. A source update after a successful check can still occur; no adapter locks external source systems. See [execution semantics](concepts.md#separate-freshness-from-execution-eligibility), [failure handling](operations.md) and [lifecycle cleanup](lifecycle-management.md#framework-responsibilities).
+
+
+## Integrate Explicit Equivalence
+
+The source adapter accepts `run_node(contract=TrustedOutputContract(...))` for
+trusted deterministic callbacks on an explicitly injected equivalence authority.
+The default call path stays strict. Run `python examples/langgraph_lending.py --equivalence`
+for equal-output reconciliation, strict descendant recomputation and unchanged human/
+funding restrictions. Only the default output slot is supported by this adapter.
+
+[Integration contracts and executable validation](framework-equivalence.md) explain
+mixed semantics, mandatory controls, original records/current witnesses and lifecycle.
+Live durable injection is supported within the existing native recovery boundary;
+reopening a store never restores a framework session or checkpoint. These source APIs
+are absent from published v0.1.1 wheels. RuntimeObservedFallback is unchanged.

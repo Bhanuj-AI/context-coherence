@@ -17,7 +17,7 @@ from co2 import (
     Coherence, ComputationRecord, ContextValidity, CurrentArtifactStatus,
     Declaration, DependencyStrategy, ExecutionKind, Invocation, OutputSubmission, Plan,
     PlanAction, PlanPolicy, PlanStep, ResourceDependency, ResourceRef, ScopedContext,
-    SupersededArtifactStatus, UnknownArtifactError, VersionChange,
+    SupersededArtifactStatus, TrustedOutputContract, UnknownArtifactError, VersionChange,
 )
 
 
@@ -161,7 +161,7 @@ class LangGraphAdapter:
     def _prepare(self, session_id: str, config: RunnableConfig, *, node: str,
                  versions: Mapping[str, str], artifacts: Sequence[tuple[str, str]],
                  execution: ExecutionKind, strategy: DependencyStrategy,
-                 policy: PlanPolicy, historical: bool) -> Invocation:
+                 policy: PlanPolicy, historical: bool, contract: TrustedOutputContract | None = None) -> Invocation:
         self._assert_binding(session_id, config)
         if historical:
             if execution not in (ExecutionKind.HUMAN_DECISION, ExecutionKind.SIDE_EFFECTING_OPERATION, ExecutionKind.IRREVERSIBLE_OPERATION):
@@ -178,10 +178,17 @@ class LangGraphAdapter:
             self.reuse(session_id, config, node=upstream, artifact=artifact, policy=policy)
         version_snapshot = dict(versions)
         namespaced = {self.resource_id(name): value for name, value in version_snapshot.items()}
+        if contract is not None and contract.output != "default":
+            raise ValueError("LangGraph nodes support only the default output contract")
         attempt = self._core.new_identity(IdentityKind.ATTEMPT)
         try:
-            invocation = self._core.begin(attempt, self.computation_id(node), resources=tuple(namespaced),
-                artifacts=tuple(artifact for _, artifact in artifacts), strategy=strategy, execution=execution)
+            inputs = tuple(artifact for _, artifact in artifacts)
+            if contract is None:
+                invocation = self._core.begin(attempt, self.computation_id(node), resources=tuple(namespaced),
+                    artifacts=inputs, strategy=strategy, execution=execution)
+            else:
+                invocation = self._core.begin_contracted(attempt, self.computation_id(node), resources=tuple(namespaced),
+                    artifacts=inputs, strategy=strategy, execution=execution, contracts=(contract,))
         except BaseException:
             with suppress(Co2Error): self._core.discard_identity(IdentityKind.ATTEMPT,attempt)
             raise
@@ -206,14 +213,18 @@ class LangGraphAdapter:
                  execution: ExecutionKind = ExecutionKind.UNKNOWN,
                  strategy: DependencyStrategy = DependencyStrategy.INVOCATION_LEVEL,
                  declaration: Declaration | None = None, policy: PlanPolicy = PlanPolicy(),
-                 work: NodeWork) -> NodeResult:
+                 contract: TrustedOutputContract | None = None, work: NodeWork) -> NodeResult:
         """Run host-supplied safe work and atomically register its successful output.
 
+        An optional contract is forwarded unchanged to the native authority.
+        It requires an equivalence-enabled authority and deterministic consumer;
+        use actual artifact IDs and namespaced mandatory resource IDs. The host
+        owns assessment and reconciliation through its injected Coherence.
         A failed callback or stale registration is propagated; a graph retry
         must call this method again, which creates fresh attempt/artifact IDs.
         """
         invocation = self._prepare(session_id, config, node=node, versions=versions, artifacts=artifacts,
-            execution=execution, strategy=strategy, policy=policy, historical=False)
+            execution=execution, strategy=strategy, policy=policy, historical=False, contract=contract)
         try:
             value = work(self._core.context(invocation.attempt), invocation)
             if not isinstance(value, bytes):

@@ -364,3 +364,88 @@ Native x86_64 storage qualification uses a dedicated EC2 EBS-backed ext4 volume.
 The manual [publisher workflow](.github/workflows/release.yml) consumes one sealed base candidate from [candidate qualification](.github/workflows/release-candidate.yml). The candidate retains the existing source/memory/native/audit gates and adds final source-bound assembly; native feature wheels remain private. Publication checks exact distribution metadata, source inventories, run/attempt identity, complete jobs, hashes and expiry without rebuilding.
 
 TestPyPI upload and its complete 12-job clean-installation matrix precede production. Production requires administrator-owned dispatch with `publish_to_pypi=true` and main-only environment restrictions; actor permissions and source/artifact bindings are rechecked before upload. Only the two publishing jobs receive OIDC write permission; no persistent PyPI API token is used. Pinned PyPA publishing generates publish attestations, distinct from independent compiler/build attestation. No automatic push/tag publisher or release creation is introduced. See [distribution contracts and release security](docs/distribution.md#review-release-security).
+
+## Dependency Equivalence — 0.2.0
+
+[Dependency equivalence](docs/dependency-equivalence.md) defines the opt-in native
+in-memory contract, G/V/C/M advancement, immutable original provenance, current witness
+support and witness-aware lifecycle. [Concepts](docs/concepts.md) distinguishes semantics
+from strategies, assurance and execution classification. Rust remains the sole validity
+authority; website playgrounds select Rust-generated snapshots and contain no validity engine.
+
+Published Python SDK v0.1.1 lacks equivalence. v0.2.0 adds supported opt-in memory and experimental durable factories plus the framework boundaries below. It is not published yet. Provider SPI 1.0 is unchanged. Enable feature `dependency-equivalence` with
+`Coherence::with_dependency_equivalence`; strict constructors retain existing behavior.
+Public [benchmark charts](https://co2.bhanuj.ai/benchmarks#dependency-equivalence) distinguish
+native source measurements from historical published-wheel cohorts. Curated source-hash
+references identify measured inputs; current main alone does not identify older worktrees.
+
+## Durable Dependency Equivalence
+
+Durable dependency equivalence extends Co2's dependency tracking and provenance continuity capabilities to persistent authorities using SQLite.
+
+Available through explicit opt-in constructors and the optional persistence build, it preserves immutable execution records, continuity witnesses, revision coordinates and recovery guarantees across process restarts.
+
+In v0.2.0, durable dependency equivalence remains an experimental capability. Existing strict durable authorities retain their established compatibility guarantees.
+
+The separate native `experimental-durable-equivalence` build feature and explicit
+fresh/open constructors extend the existing owned-candidate SQLite driver. Strict
+stores keep schema 1 / record codec 2 / identity codec 2. Fresh experimental stores
+use record codec 3 with an equivalence subcodec 1 section; older and non-experimental
+readers reject it. No strict conversion, fabricated history, provider SPI change or
+new dependency is introduced. Explicit source SDK exposure is described below.
+
+Persist contracts, original/pending captures, immutable publication metadata and
+witnesses, mandatory history and G/V/C/M floors as domain facts. Current support/basis
+is reconstructed from heads and required witnesses. Salsa, validation views, credentials
+and live provider objects are excluded. The existing mutex, prepared candidate,
+DELETE/EXTRA commit, ambiguity faulting and installation boundary remain authoritative.
+Full candidate, recovery and collection checks use the shared native/Salsa audit.
+
+Recovery fences unfinished work and old reservations. Source and provider decisions
+remain mandatory. A separate boot-local acknowledgment gates readiness even for
+constant workloads; it never reconciles or executes. A bounded macOS ARM64/APFS
+campaign and a separate existing Linux ARM64/ext4 VM campaign each pass 114 real
+SIGKILL runs, transactional fault checks and corruption rejection with full native/Salsa
+reconstruction audits. Native x86_64 equivalence qualification remains unavailable;
+the capability retains experimental status. [Durable equivalence](docs/durable-equivalence.md)
+defines the experimental compatibility and operational boundary. In-memory benchmark
+evidence remains unchanged and is not pooled with new durable measurements.
+
+## Expose Equivalence Through Python
+
+The source bridge compiles memory equivalence into the SQLite-free base configuration;
+ordinary constructors remain strict. The existing optional `persistence` bridge feature
+forwards experimental durable equivalence, with explicit matching factories and boot-local
+acknowledgment. No new wheel identity, dependency pin, codec, provider SPI or engine
+interface is introduced. Published artifacts remain unchanged pending release approval.
+
+Python freezes and translates snapshots; Rust owns contracts, capture, revision floors,
+validity/eligibility, atomic reconciliation, publication and collection. Each bridge
+operation detaches from the GIL before entering Core and constructs Python values afterward.
+Continuity witnesses remain distinct from runtime evidence; provider controls and assurance
+remain native. Existing x86_64 strict persistence qualification supports this integration;
+the unexecuted equivalence-specific x86_64 campaign is accurately retained as a limitation,
+not an SDK integration blocker. See [Python API](docs/python-sdk.md#configure-dependency-equivalence).
+
+
+## Integrate Framework Equivalence
+
+The source LangGraph adapter forwards one optional frozen default-output contract to
+`Coherence.begin_contracted`; omitted contracts retain the existing ordinary path.
+It does not infer semantics, assess/reconcile automatically, or own orchestration.
+Hosts inject explicit equivalence authorities, inspect native validity/witnesses and
+choose reconciliation nodes. Mandatory controls and full captures remain native-owned.
+
+OpenAI Agents, ADK and Claude already accept injected authorities and require no
+adapter changes. Successfully published probabilistic outputs can feed deterministic
+application consumers through the public SDK. Those consumers belong to the host,
+not synthetic framework agent executions. Session plans remain namespace-filtered;
+full authority plans include host computations. Model classifications remain trusted
+host assertions and probabilistic consumers cannot acquire ExactBytes contracts.
+
+Current support and immutable history remain distinct. Checkpoints carry labels,
+never authority coordinates; durable recovery gates every adapter plan but cannot
+restore framework sessions. Continuity witnesses do not change dependency assurance
+or become runtime evidence. Native algorithms, bridge/SDK implementation, persistence
+and SPI are unchanged. See [integration guide](docs/framework-equivalence.md) and
+[adapter boundary tests](agent_frameworks_tests/README.md).

@@ -2,9 +2,22 @@
 
 [06 — Reference](docs/reference.md) · [Explore documentation](docs/README.md)
 
-## Unreleased
+## 0.2.0
+
+Ordinary constructors remain strict. In-memory equivalence is opt-in; durable
+equivalence remains experimental for fresh stores only. No provider SPI 1.0 change,
+legacy-store conversion or framework-session restoration is introduced.
+
+### Security
+
+- Retain LangGraph 1.2.24 while updating LangSmith to 0.16.11 and LangGraph SDK to 0.4.16; replace vulnerable transitive orjson with upstream meteorjson.
 
 ### Added
+
+- Optional source LangGraph deterministic contract forwarding and host-routed lending reconciliation; focused compatibility coverage for existing model adapters without changing their APIs.
+
+- Typed source Python APIs for opt-in memory and experimental durable dependency equivalence, including frozen contracts, coordinates, witnesses, explicit reconciliation and witness-aware collection.
+- Typed continuity explanations and equivalence exceptions, with existing native ownership/GIL and recovery boundaries.
 
 - Explicit `ArtifactVersion` and `ExactBytes` dependency semantics for native Rust in-memory authorities.
 - Trusted, frozen dependency contracts for deterministic consumers.
@@ -13,6 +26,8 @@
 - Transitive mandatory-control ABA protection across mixed dependency paths.
 - Separate context validity, execution disposition and reuse eligibility.
 - Witness-aware retention, collection, capacity controls and lifecycle statistics.
+- Experimental fresh native SQLite equivalence authorities with versioned contracts, coordinates, captured support and immutable witnesses.
+- Atomic durable reconciliation and collection, with explicit source/provider reconciliation and boot-local recovery acknowledgment.
 
 ### Changed
 
@@ -21,6 +36,12 @@
 - Support direct reconciliation without preliminary reuse assessment.
 - Extend native explanations to identify changes in supporting provenance.
 - Preserve complete authority audits during planning and collection.
+
+### Validation
+
+- Qualify 57 durable mutation/recovery crash-point pairs twice on each of macOS ARM64/APFS and Linux ARM64/ext4: 228 real SIGKILL runs.
+- Validate transaction rollback, uncertain commits, failed installation, native SQLite I/O errors, storage capacity and malformed persistent equivalence state.
+- Preserve mandatory history, immutable support and replay fences across collection and repeated boots.
 
 ### Performance
 
@@ -34,7 +55,9 @@
 
 - Dependency equivalence remains explicitly opt-in through the native Rust `dependency-equivalence` feature.
 - Existing strict dependency semantics remain the default.
-- Python SDK, framework adapters, durable authorities, dependency pins and provider SPI 1.0 remain unchanged.
+- Existing strict durable authorities retain their storage format and behavior; experimental equivalence uses record codec 3 with no strict-store conversion.
+- Python SDK, framework adapters, dependency pins and provider SPI 1.0 remain unchanged.
+- Durable equivalence requires the separate `experimental-durable-equivalence` feature and remains experimental; bounded macOS and Linux ARM64 process/fault qualification passes, while native x86_64 and supported SDK/release qualification remain pending.
 - Performance measurements are workload-specific; no universal throughput, latency or memory guarantees are introduced.
 
 

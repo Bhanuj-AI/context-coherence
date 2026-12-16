@@ -18,12 +18,13 @@ use std::{
 };
 #[derive(Clone, Debug, Default)]
 pub(crate) struct RecoveryState {
+    pub equivalence_acknowledgment: bool,
     pub sources: BTreeSet<ResourceId>,
     pub providers: BTreeSet<String>,
 }
 impl RecoveryState {
     pub(crate) fn ready(&self) -> bool {
-        self.sources.is_empty() && self.providers.is_empty()
+        !self.equivalence_acknowledgment && self.sources.is_empty() && self.providers.is_empty()
     }
     pub(crate) fn provider_decision(&self, name: &str) -> Result<(), Error> {
         if !self.ready() && !self.providers.contains(name) {
@@ -105,10 +106,41 @@ fn backend(sqlite: SqliteFoundation, image: DomainImage, owner: OwnerGuard) -> D
     }
 }
 pub(crate) fn create(path: &Path, config: LifecycleConfig) -> Result<Coherence, Error> {
+    create_inner(path, config, None)
+}
+fn create_inner(
+    path: &Path,
+    config: LifecycleConfig,
+    limits: Option<(usize, usize)>,
+) -> Result<Coherence, Error> {
+    if limits.is_some() && !cfg!(feature = "experimental-durable-equivalence") {
+        return Err(Error::UnsupportedStorage(
+            "experimental feature required".into(),
+        ));
+    }
+    if limits.is_some_and(|(w, g)| w == 0 || g == 0) {
+        return Err(Error::UnsupportedStorage(
+            "nonzero equivalence capacities required".into(),
+        ));
+    }
     let owner = OwnerGuard::acquire(path, true)?;
     let namespace = ownership::namespace()?;
     let mut state = State::<SalsaEngine>::default();
     state.lifecycle.config = config;
+    #[cfg(feature = "experimental-durable-equivalence")]
+    if let Some((max_witnesses, max_guard_entries)) = limits {
+        if max_witnesses == 0 || max_guard_entries == 0 {
+            return Err(Error::UnsupportedStorage(
+                "nonzero equivalence capacities required".into(),
+            ));
+        }
+        state.equivalence = Some(crate::equivalence::EquivalenceState::new(
+            crate::equivalence::EquivalenceLimits {
+                max_witnesses,
+                max_guard_entries,
+            },
+        ));
+    }
     state.lifecycle.namespace = Some(namespace);
     state.admission.incarnation = Some((namespace, 1));
     let image = DomainImage::capture(
@@ -146,6 +178,10 @@ fn state_from(image: &DomainImage) -> Result<State<SalsaEngine>, Error> {
         .map(|(k, c)| (k.clone(), c.generation))
         .collect();
     state.records = image.records.clone();
+    #[cfg(feature = "dependency-equivalence")]
+    {
+        state.equivalence = image.equivalence.clone();
+    }
     state.attempts = image
         .attempts
         .iter()
@@ -187,7 +223,12 @@ fn state_from(image: &DomainImage) -> Result<State<SalsaEngine>, Error> {
     state.admission.history_journal = image.executions.clone();
     state.engine = state.rebuild_engine()?;
     state.rebuild_structure()?;
+    #[cfg(feature = "dependency-equivalence")]
+    if state.equivalence.is_some() {
+        state.action_plan(crate::PlanPolicy::default())?;
+    }
     state.recovery = RecoveryState {
+        equivalence_acknowledgment: image.record_codec() == EQUIVALENCE_RECORD_CODEC,
         sources: image
             .resources
             .keys()
@@ -204,12 +245,20 @@ fn state_from(image: &DomainImage) -> Result<State<SalsaEngine>, Error> {
     Ok(state)
 }
 pub(crate) fn open(path: &Path) -> Result<Coherence, Error> {
+    open_inner(path, false)
+}
+fn open_inner(path: &Path, equivalence: bool) -> Result<Coherence, Error> {
     let owner = OwnerGuard::acquire(path, false)?;
     let mut sqlite = SqliteFoundation::open(owner.path()).map_err(map_error)?;
     let previous = sqlite.read().map_err(map_error)?;
     if previous.identity.captured_memory_scope != 0 {
         return Err(Error::UnsupportedStorage(
             "in-memory authority images cannot be imported".into(),
+        ));
+    }
+    if (previous.record_codec() == EQUIVALENCE_RECORD_CODEC) != equivalence {
+        return Err(Error::UnsupportedStorage(
+            "explicit matching strict/equivalence open required; no conversion".into(),
         ));
     }
     let mut recovered = previous.clone();
@@ -237,6 +286,10 @@ pub(crate) fn open(path: &Path) -> Result<Coherence, Error> {
             run.phase = ExecutionPhase::Interrupted
         }
     }
+    #[cfg(feature = "dependency-equivalence")]
+    if let Some(eq) = &mut recovered.equivalence {
+        eq.pending.clear();
+    }
     recovered.validate().map_err(map_error)?;
     let mut state = state_from(&recovered)?;
     sqlite.recovering = true;
@@ -244,10 +297,52 @@ pub(crate) fn open(path: &Path) -> Result<Coherence, Error> {
         .replace_bound(previous.identity.revision, &recovered, Some(&previous))
         .map_err(map_error)?;
     sqlite.recovering = false;
+    #[cfg(test)]
+    super::driver::crash_pause("recovery_before_install");
     state.durable = Some(backend(sqlite, recovered, owner));
-    Ok(Coherence::from_state(state, true))
+    let core = Coherence::from_state(state, true);
+    #[cfg(test)]
+    super::driver::crash_pause("recovery_after_install");
+    Ok(core)
 }
 impl Coherence {
+    /// Experimental native-only fresh authority; no strict-store conversion or SDK exposure.
+    #[cfg(feature = "experimental-durable-equivalence")]
+    pub fn create_durable_with_dependency_equivalence(
+        path: impl AsRef<Path>,
+        config: LifecycleConfig,
+        limits: crate::equivalence::EquivalenceLimits,
+    ) -> Result<Self, Error> {
+        create_inner(
+            path.as_ref(),
+            config,
+            Some((limits.max_witnesses, limits.max_guard_entries)),
+        )
+    }
+    #[cfg(feature = "experimental-durable-equivalence")]
+    pub fn open_durable_with_dependency_equivalence(path: impl AsRef<Path>) -> Result<Self, Error> {
+        open_inner(path.as_ref(), true)
+    }
+    /// Boot-local host acknowledgment after source reconciliation/provider decisions and full audit.
+    #[cfg(feature = "experimental-durable-equivalence")]
+    pub fn acknowledge_durable_equivalence_recovery(&self) -> Result<(), Error> {
+        if !self.durable_mode {
+            return Err(Error::InvalidReconciliation);
+        }
+        self.mutate_admin(|s| {
+            if s.equivalence.is_none()
+                || !s.recovery.equivalence_acknowledgment
+                || !s.recovery.sources.is_empty()
+                || !s.recovery.providers.is_empty()
+            {
+                return Err(Error::InvalidReconciliation);
+            }
+            s.action_plan(crate::PlanPolicy::default())?;
+            s.recovery.equivalence_acknowledgment = false;
+            Ok(())
+        })
+    }
+
     /// Explicit owner revocation, also available without a runtime installation.
     pub fn revoke_provider(&self, provider: &str) -> Result<(), Error> {
         self.revoke_local(provider)

@@ -248,4 +248,107 @@ class GoogleADKLiveSmoke(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(report['late_result_rejected'])
 
 
+
+class EquivalenceCompatibilityTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.core = Coherence.with_dependency_equivalence()
+        self.addCleanup(self.core.close)
+        self.adapter = GoogleADKAdapter(coherence=self.core)
+        self.adapter.register_resource("status", "1")
+        self.adapter.register_session_state("source", "state-1", {"status": "active"})
+
+    async def source(self, version="1", *, policy=PlanPolicy(), started=None, release=None, fail=False):
+        return await self.adapter.run_agent(self.adapter.session_id, agent="source",
+            adk_agent=adk_agent(ControlledModel(started=started, release=release, fail=fail)), versions={"status": version},
+            session_state_version="state-1", execution=ExecutionKind.PROBABILISTIC_REASONING,
+            strategy=DependencyStrategy.RUNTIME_ENFORCED, input_builder=data, output_encoder=encode, policy=policy)
+
+    async def test_probabilistic_source_deterministic_consumer_and_strict_peer(self):
+        import co2 as c
+        core = self.core
+        first = await self.source()
+        self.assertIs(first.record.provenance.assurance, c.DependencyAssurance.RUNTIME_OBSERVED_FALLBACK)
+        core.register_mandatory_resource("application/consumer-code", "1")
+        contract = c.TrustedOutputContract(artifact_inputs=((first.artifact, c.DependencySemantics.EXACT_BYTES),),
+            mandatory_controls=("application/consumer-code",))
+        core.begin_contracted("consume", "application/consumer", resources=["application/consumer-code"],
+            artifacts=[first.artifact], execution=c.ExecutionKind.DETERMINISTIC, contracts=[contract])
+        original = core.complete("consume", "consumer-result", b"validated:" + first.record.artifact.value)
+        core.begin("strict", "application/strict", artifacts=[first.artifact], execution=c.ExecutionKind.DETERMINISTIC)
+        core.complete("strict", "strict-result", b"strict")
+        with self.assertRaises(c.InvalidContractError):
+            core.begin_contracted("invalid", "application/probabilistic", resources=["application/consumer-code"],
+                artifacts=[first.artifact], execution=c.ExecutionKind.PROBABILISTIC_REASONING, contracts=[contract])
+        self.adapter.register_resource("status", "2")
+        with self.assertRaises(AgentNotEligibleError): await self.source("2")
+        with self.assertRaises(c.ReuseIneligibleError): core.reconcile_reuse("consumer-result")
+        replacement = await self.source("2", policy=c.PlanPolicy(allow_probabilistic_recomputation=True))
+        self.assertNotEqual(first.artifact, replacement.artifact)
+        self.assertEqual(first.record.artifact.value, replacement.record.artifact.value)
+        # Preview is optional. Neither planning nor the adapter reconciles.
+        self.assertEqual(core.equivalence_statistics().retained_witnesses, 0)
+        core.reconcile_reuse("consumer-result")
+        now = core.current_validity("consumer-result")
+        self.assertEqual(core.record("consumer-result"), original)
+        self.assertEqual(now.coordinates.continuity_epoch, 2)
+        self.assertFalse(now.original_snapshot_current)
+        self.assertEqual(core.continuity_witness("consumer-result", 2).artifact_bindings[0].artifact, replacement.artifact)
+        actions = {step.computation: step.action for step in core.plan().steps}
+        self.assertIs(actions["application/consumer"], c.PlanAction.REUSE)
+        self.assertIs(actions["application/strict"], c.PlanAction.RECOMPUTE)
+        self.adapter.reuse(self.adapter.session_id, agent="source", artifact=replacement.artifact)
+
+    async def test_equivalence_authority_still_rejects_late_model_result(self):
+        import co2 as c
+        started, release = asyncio.Event(), asyncio.Event()
+        task = asyncio.create_task(self.source(started=started, release=release))
+        try:
+            await asyncio.wait_for(started.wait(), 5)
+            self.adapter.register_resource("status", "2")
+        finally: release.set()
+        with self.assertRaises(c.StaleDependencyError): await task
+        self.assertEqual(self.core.lifecycle_statistics().current_artifacts, 0)
+        self.assertEqual(self.core.lifecycle_statistics().active_attempts, 0)
+
+    async def test_equivalence_authority_failed_and_cancelled_model_attempts(self):
+        with self.assertRaises(RuntimeError): await self.source(fail=True)
+        started, release = asyncio.Event(), asyncio.Event()
+        task = asyncio.create_task(self.source(started=started, release=release))
+        try:
+            await asyncio.wait_for(started.wait(), 5)
+        finally: task.cancel()
+        with self.assertRaises(asyncio.CancelledError): await task
+        self.assertEqual(self.core.lifecycle_statistics().current_artifacts, 0)
+        self.assertEqual(self.core.lifecycle_statistics().active_attempts, 0)
+
+    @unittest.skipUnless(__import__("co2").persistence_available(), "optional persistence native build")
+    async def test_live_durable_injection_and_explicit_recovery_boundary(self):
+        import co2 as c
+        from pathlib import Path
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "framework.db"
+            self.core = c.Coherence.create_durable_with_dependency_equivalence(path)
+            self.adapter = GoogleADKAdapter(coherence=self.core)
+            self.adapter.register_resource("status", "1")
+            self.adapter.register_session_state("source", "state-1", {"status": "active"})
+            try:
+                first = await self.source()
+                sid = self.adapter.session_id
+                versions = {dep.observation.resource: dep.observation.version for dep in first.record.invocation.dependencies
+                            if isinstance(dep, c.ResourceDependency)}
+            finally: self.core.close()
+            self.core = c.Coherence.open_durable_with_dependency_equivalence(path)
+            try:
+                self.adapter = GoogleADKAdapter(coherence=self.core)
+                with self.assertRaises(c.RecoveryRequiredError): self.adapter.plan(self.adapter.session_id)
+                for resource in self.core.authority_status().pending_sources:
+                    self.core.reconcile_source(resource, versions[resource])
+                self.core.acknowledge_durable_equivalence_recovery()
+                self.assertEqual(self.core.record(first.artifact), first.record)
+                with self.assertRaises(SessionMismatchError): self.adapter.plan(sid)
+                # The new adapter has no ownership of the prior framework session.
+                self.assertEqual(self.adapter.plan(self.adapter.session_id).steps, ())
+            finally: self.core.close()
+
 if __name__ == '__main__': unittest.main()

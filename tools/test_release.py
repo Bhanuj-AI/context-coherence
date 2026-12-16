@@ -46,7 +46,7 @@ class ReleaseChecks(unittest.TestCase):
 
     def test_internal_runbook_rejects_even_if_explicitly_allowlisted(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            member = "context_coherence-0.1.1/docs/infra/publishing.md"
+            member = "context_coherence-0.2.0/docs/infra/publishing.md"
             payload = b"internal owner instructions"
             for name in ["source.tar.gz", "example.whl"]:
                 path = Path(directory) / name

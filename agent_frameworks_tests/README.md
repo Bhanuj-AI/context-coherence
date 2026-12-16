@@ -26,3 +26,15 @@ python -m unittest discover -s agent_frameworks_tests -t . -v
 Default tests use reproducible synthetic execution. Existing opt-in environment flags remain unchanged: `CO2_LIVE_GOOGLE_ADK_TEST=1`, `CO2_LIVE_CLAUDE_TEST=1`, and `CO2_CLAUDE_RUNTIME_TEST=1` for Claude's actual SDK/CLI against a loopback fake provider. The OpenAI Agents suite uses mocked model execution by default; its separate [live lending example](../docs/openai-agents-integration.md) remains application-owned. Claude's `provider_fixture.py` and `probe_tools.py` remain local to its suite. See each framework's integration guide before enabling live execution.
 
 Other boundaries retain their directories: `tests/` for Rust integration tests, `python_tests/` for SDK/binding parity, `llm_tests/` for model behavior, `provider_tests/` for provider contracts, and `wasmtime_tests/` for Wasm execution/admission. Unit tests alongside Rust implementation modules remain in place.
+
+
+## Validate Dependency Equivalence
+
+The source suites add 22 focused tests: 10 LangGraph contract/routing/lifecycle tests
+and four compatibility checks per model framework (equal-output host consumer,
+late result, failed/cancelled execution and live-durable/recovery boundary).
+[Explicit integration guide](../docs/framework-equivalence.md) describes ownership.
+All use existing synthetic models or mocked execution, with unchanged pinned extras.
+Durable cases skip when the native persistence feature is absent. No new shared fixture
+or cross-framework dependency is introduced. Full native performance/fault/provider
+campaigns and release-platform matrices are reused or deferred rather than repeated.

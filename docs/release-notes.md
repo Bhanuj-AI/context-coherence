@@ -1,6 +1,50 @@
-# Read 0.1.1 Release Notes
+# Review Release Notes
 
 [06 — Reference](reference.md) · [Explore documentation](README.md)
+
+## 0.2.0 — Proposed, Unpublished
+
+Proposed `context-coherence` 0.2.0 adds explicit dependency equivalence while retaining
+`co2` imports, strict ordinary constructors and host-owned execution. Published
+v0.1.1 remains unchanged; installing it does not provide these APIs. Release approval
+and the existing exact-commit qualification/publication gates remain separate.
+
+- Opt-in `ArtifactVersion` and trusted deterministic `ExactBytes` contracts.
+- Separate generation/value/continuity/mandatory-guard revisions (G/V/C/M), immutable
+  witnesses, full capture validation and explicit atomic reuse reconciliation.
+- Witness-aware retention, capacity controls and typed Python inspection/errors.
+- LangGraph deterministic contract forwarding; existing OpenAI, ADK and Claude
+  adapters consume injected authorities with host-owned deterministic SDK consumers.
+- Experimental fresh-store durable equivalence through the existing optional native
+  persistence build. Strict durable authorities retain their format and semantics.
+
+Ordinary `Coherence()`, `begin`, publication and planning remain strict. Planning
+never reconciles automatically. ExactBytes applies only to trusted deterministic
+consumers; published probabilistic outputs may be inputs, but inference remains
+probabilistic. Human approvals, effects, blocked prerequisites and mandatory history
+retain their restrictions. RuntimeObservedFallback is unchanged.
+
+Memory equivalence is included in the SQLite-free base build. Private variants keep
+PEP 440 local versions, for example `0.2.0+native.persistence.expression`; they are
+not public-index artifacts. LangGraph remains 1.2.24; the LangSmith 0.16.11 and LangGraph SDK 0.4.16
+security updates replace vulnerable orjson with upstream meteorjson. Other Python
+pins, native dependencies and provider SPI remain unchanged. Co2-owned Rust package versions align to 0.2.0; SPI contract
+version remains 1.0. Existing strict stores are not converted to equivalence stores.
+
+The codec-3 equivalence store is explicitly experimental and requires matching
+readers, source/provider reconciliation and boot-local recovery acknowledgment.
+Bounded actual process-kill qualification on macOS ARM64/APFS and Linux ARM64/ext4
+is reused unchanged. Earlier strict x86_64/EBS-ext4 evidence is accepted supporting
+evidence; an equivalence-specific x86_64 fault campaign was not run and is not a
+release blocker. Physical power loss, storage-service failure, cloned lineages and
+framework-session recovery remain outside the guarantee.
+
+See [equivalence contracts](dependency-equivalence.md), [Python API](python-sdk.md),
+[framework boundaries](framework-equivalence.md), [durable limits](durable-equivalence.md)
+and [configuration matrix](capabilities.md). Historical benchmarks retain their original
+source/build cohorts and are not presented as measurements of 0.2.0 wheels.
+
+## 0.1.1 — Published
 
 **Co2 0.1.1** is a documentation-focused patch. It expands SDK and provider docstrings, explains executable examples and updates release versions; computation behavior and provider SPI 1.0 are unchanged.
 

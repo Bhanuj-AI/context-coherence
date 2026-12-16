@@ -9,6 +9,8 @@ from types import MappingProxyType
 
 from . import _native
 from ._models import (
+    ContextContinuityChanged,
+    DependencySemantics, TrustedOutputContract, EquivalenceLimits, OutputCoordinates, ArtifactBinding, ContinuityWitness, ValidityBasisKind, ValidityBasis, CurrentValidity, ReuseRejection, ReuseEligibilityKind, ReuseEligibility, ReuseAssessment, ReconciliationKind, ReconciliationOutcome, EquivalenceStatistics,
     AuthorityReadiness, AuthorityStatus, HistoricalArtifact, HistoricalAttempt, HistoricalAttemptState, StorageStatistics,
     IdentityKind, ReservedIdentity, RetentionPolicy, LifecycleConfig, EngineStatistics, LifecycleStatistics, CapacityUsage,
     BrokerAccess, ExecutionEvidenceProvenance, Artifact, ArtifactDependency, ArtifactRef, ArtifactStatus, ArtifactSuperseded,
@@ -87,6 +89,8 @@ def _cause(value: Mapping[str, Any]) -> InvalidationCause:
     reason: InvalidationReason
     if value["kind"] == "resource_changed":
         reason = ResourceChanged(_observation(value["observed"]), _observation(value["current"]))
+    elif value["kind"] == "context_continuity_changed":
+        reason = ContextContinuityChanged(value["artifact"], value["observed_epoch"], value["current_epoch"])
     elif value["kind"] == "artifact_superseded":
         reason = ArtifactSuperseded(value["artifact"], value["current"])
     else:
@@ -155,6 +159,50 @@ def _encode_config(config: LifecycleConfig | None) -> dict[str, Any] | None:
     return encoded
 
 
+def _uint(value: int) -> int:
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise TypeError("unsigned integer required")
+    if not 0 <= value <= (1 << 64) - 1:
+        raise OverflowError("unsigned 64-bit integer required")
+    return value
+
+
+def _encode_limits(limits: EquivalenceLimits) -> tuple[int, int]:
+    if not isinstance(limits, EquivalenceLimits):
+        raise TypeError("limits must be EquivalenceLimits")
+    return _uint(limits.max_witnesses), _uint(limits.max_guard_entries)
+
+
+def _encode_contract(c: TrustedOutputContract) -> tuple[str, list[tuple[str, str]], list[str]]:
+    if not isinstance(c, TrustedOutputContract):
+        raise TypeError("contracts must contain TrustedOutputContract values")
+    return c.output, [(a, mode.value) for a, mode in c.artifact_inputs], list(c.mandatory_controls)
+
+
+def _coordinates(v: Mapping[str, Any]) -> OutputCoordinates:
+    return OutputCoordinates(**v)
+
+
+def _binding(v: Mapping[str, Any]) -> ArtifactBinding:
+    return ArtifactBinding(v["artifact"], _coordinates(v["coordinates"]))
+
+
+def _contract(v: Mapping[str, Any]) -> TrustedOutputContract:
+    return TrustedOutputContract(v["output"], tuple((a, DependencySemantics(mode)) for a, mode in v["artifact_inputs"]), tuple(v["mandatory_controls"]))
+
+
+def _witness(v: Mapping[str, Any]) -> ContinuityWitness:
+    return ContinuityWitness(v["artifact"], v["previous_epoch"], v["epoch"], tuple(_dep(x) for x in v["effective_dependencies"]), tuple(_binding(x) for x in v["artifact_bindings"]))
+
+
+def _status(v: Mapping[str, Any]) -> ArtifactStatus:
+    if v["kind"] == "current":
+        return CurrentArtifactStatus(ContextValidity(v["validity"]))
+    if v["kind"] == "superseded":
+        return SupersededArtifactStatus(v["current"])
+    raise RuntimeError("Unknown artifact status returned by the native core")
+
+
 class Coherence:
     """One isolated in-process authority, backed by one shared Rust instance.
 
@@ -179,6 +227,73 @@ class Coherence:
         instance = cls.__new__(cls)
         instance._native = _native.NativeCoherence.open_durable(fspath(path))
         return instance
+
+    @classmethod
+    def with_dependency_equivalence(cls, config: LifecycleConfig | None = None, *, limits: EquivalenceLimits = EquivalenceLimits()) -> Self:
+        """Create a fresh memory authority with explicit trusted byte contracts."""
+        instance = cls.__new__(cls)
+        instance._native = _native.NativeCoherence.with_dependency_equivalence(_encode_config(config), _encode_limits(limits))
+        return instance
+
+    @classmethod
+    def create_durable_with_dependency_equivalence(cls, path: str | PathLike[str], config: LifecycleConfig | None = None, *, limits: EquivalenceLimits = EquivalenceLimits()) -> Self:
+        """Experimental fresh local store; requires the persistence native build."""
+        instance = cls.__new__(cls)
+        instance._native = _native.NativeCoherence.create_durable_with_dependency_equivalence(fspath(path), _encode_config(config), _encode_limits(limits))
+        return instance
+
+    @classmethod
+    def open_durable_with_dependency_equivalence(cls, path: str | PathLike[str]) -> Self:
+        """Recover an equivalence store; never convert a strict store or grant readiness."""
+        instance = cls.__new__(cls)
+        instance._native = _native.NativeCoherence.open_durable_with_dependency_equivalence(fspath(path))
+        return instance
+
+    def acknowledge_durable_equivalence_recovery(self) -> None:
+        """Explicit boot-local readiness after source and provider decisions; no reuse."""
+        self._native.acknowledge_durable_equivalence_recovery()
+
+    def register_mandatory_resource(self, resource: str, version: str) -> VersionChange:
+        """Register a persistent mandatory role before using the source in contracts."""
+        return VersionChange(self._native.register_mandatory_resource(resource, version))
+
+    def begin_contracted(self, attempt: str, computation: str, *, contracts: Sequence[TrustedOutputContract], resources: Sequence[str] = (), artifacts: Sequence[str] = (), strategy: DependencyStrategy = DependencyStrategy.INVOCATION_LEVEL, execution: ExecutionKind) -> Invocation:
+        """Capture all accessible inputs and freeze trusted deterministic output contracts."""
+        if not isinstance(strategy, DependencyStrategy) or not isinstance(execution, ExecutionKind):
+            raise TypeError("strategy and execution must be their enum types")
+        if isinstance(resources, (str, bytes)) or isinstance(artifacts, (str, bytes)):
+            raise TypeError("resources and artifacts must be sequences of identifiers")
+        encoded = [_encode_contract(c) for c in contracts]
+        return _invocation(self._native.begin_contracted(attempt, computation, list(resources), list(artifacts), (strategy.value, execution.value), encoded))
+
+    def assess_reuse(self, artifact: str) -> ReuseAssessment:
+        """Snapshot context validity and execution-aware eligibility; never reconciles."""
+        v = self._native.assess_reuse(artifact)
+        e = v["eligibility"]
+        return ReuseAssessment(v["artifact"], ContextValidity(v["context_validity"]), PlanAction(v["action"]), ReuseEligibility(ReuseEligibilityKind(e["kind"]), ReuseRejection(e["reason"]) if e["reason"] is not None else None))
+
+    def reconcile_reuse(self, artifact: str) -> ReconciliationOutcome:
+        """Atomically revalidate and reconcile; a preliminary assessment is optional."""
+        v = self._native.reconcile_reuse(artifact)
+        return ReconciliationOutcome(ReconciliationKind(v["kind"]), _witness(v["witness"]) if v["witness"] is not None else None)
+
+    def current_validity(self, artifact: str) -> CurrentValidity:
+        """Return a detached immutable snapshot, not a reusable admission token."""
+        v = self._native.current_validity(artifact)
+        return CurrentValidity(tuple(_binding(x) for x in v["captured_artifact_bindings"]), _contract(v["contract"]) if v["contract"] is not None else None, _status(v["status"]), _coordinates(v["coordinates"]), ValidityBasis(ValidityBasisKind(v["basis"]["kind"]), v["basis"]["epoch"]), v["original_snapshot_current"], tuple(_dep(x) for x in v["effective_dependencies"]))
+
+    def continuity_witness(self, artifact: str, epoch: int) -> ContinuityWitness | None:
+        """Read retained continuity support; None includes optionally collected history."""
+        v = self._native.continuity_witness(artifact, _uint(epoch))
+        return _witness(v) if v is not None else None
+
+    def equivalence_statistics(self) -> EquivalenceStatistics:
+        """Return logical native retention statistics for this equivalence authority."""
+        return EquivalenceStatistics(**self._native.equivalence_statistics())
+
+    def collect_with_witness_budget(self, maximum: int) -> LifecycleStatistics:
+        """Collect only unreachable support; reject impossible budgets atomically."""
+        return _statistics(self._native.collect_with_witness_budget(_uint(maximum)))
 
     def close(self) -> None:
         """Release ownership and invalidate all contexts/provider references."""

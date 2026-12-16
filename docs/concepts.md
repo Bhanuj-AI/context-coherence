@@ -20,7 +20,7 @@ A lending application reads a customer status and credit history, produces asses
 
 Co2 keeps generations as well as version labels. A reported A→B→A change cannot make an old in-flight result appear current. Re-registering the same current version is unchanged; changing the actual data without changing/reporting its version violates the host contract.
 
-Artifacts represent executions, not mutable cache values. Even equal output bytes from a replacement produce a new artifact and output generation. Downstream work captured against the prior artifact becomes stale. Historical provenance is unchanged; retained history does not imply current validity.
+Artifacts represent executions, not mutable cache values. Even equal output bytes from a replacement produce a new artifact and output generation. Under conservative ArtifactVersion semantics, downstream work captured against the prior artifact becomes stale. The native ExactBytes preview permits explicit reconciliation after successful identical-byte replacement; it never silently retains validity. Historical provenance is unchanged; retained history does not imply current validity.
 
 ## Follow direct and transitive changes
 
@@ -34,7 +34,7 @@ flowchart LR
     A --> F[Irreversible funding record]
 ```
 
-Status directly affects eligibility and transitively affects recommendation, approval and funding. Credit can remain valid when its accurate dependency contract excludes status. A new eligibility artifact also invalidates consumers of its predecessor, regardless of whether its bytes happen to be equal.
+Status directly affects eligibility and transitively affects recommendation, approval and funding. Credit can remain valid when its accurate dependency contract excludes status. Under default ArtifactVersion semantics, a new eligibility artifact also invalidates consumers of its predecessor, regardless of equal bytes. Native ExactBytes consumers must explicitly reconcile eligible support; human approval still requires revalidation.
 
 Co2 returns outputs in deterministic dependency order. A multi-output computation can retain one valid slot while another is invalidated. Replacement declarations/observations replace the affected slot's dependencies; stale historical edges do not silently remain current.
 
@@ -91,3 +91,33 @@ Default authorities are in-memory. Optional durable recovery retains domain stat
 ## Terms
 
  a *host* is the application embedding Co2; an *authority* is one Co2 instance that owns coherence decisions; a *snapshot* is the captured set of input identities/versions; *invalidation* means reported changes make current context stale; *recomputation* is a new host-run execution; *assurance* describes the basis for dependency selection, not task correctness. Formal fields and enumerations appear in the [API reference](api-reference.md).
+
+## Native Dependency Equivalence
+
+ **v0.2.0 Dependency Equivalence** adds explicit `ArtifactVersion` and `ExactBytes` dependency
+semantics. The published Published Python SDK v0.1.1, durable authorities and framework
+adapters do not expose this capability. Strict ArtifactVersion remains the default.
+
+Strategies select each output's dependencies; semantics select which changes matter.
+Execution classifications constrain replay, while assurance describes capture strength.
+ExactBytes requires a trusted deterministic consumer contract and does not strengthen
+RuntimeObservedFallback. Upstream work must successfully recompute before the host
+can explicitly reconcile identical bytes. A request hash or similar-looking text
+never establishes this contract.
+
+G tracks artifact generation, V byte-change revision, C supporting continuity and M
+mandatory guard history. A continuity witness can advance C without another execution
+or artifact replacement. Original attempts and full invocation snapshots stay immutable.
+Strict descendants still become stale; human approval and external actions retain
+revalidation, blocking and escalation requirements.
+
+In synthetic lending, a changed employment status can produce identical eligibility
+bytes. A deterministic fee calculation can then reconcile current support without
+executing again. Human approval remains stale because supporting continuity changed.
+A changed output or mandatory-control transition prevents equivalence reuse.
+
+See [dependency equivalence](dependency-equivalence.md) for revision rules, transition
+matrix, mandatory-control ABA protection, full-snapshot validation and witness-aware
+collection. [Performance guidance](performance.md) covers overhead and measured limits.
+
+ v0.2.0 exposes these Rust contracts through explicit memory and experimental durable constructors. Published v0.1.1 artifacts remain unchanged; 0.2.0 is not yet published. See [typed Python equivalence API](python-sdk.md#configure-dependency-equivalence).

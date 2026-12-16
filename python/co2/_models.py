@@ -287,7 +287,15 @@ class ArtifactSuperseded:
     current: str
 
 
-InvalidationReason: TypeAlias = ResourceChanged | ArtifactSuperseded
+@dataclass(frozen=True, slots=True)
+class ContextContinuityChanged:
+    """Supporting context changed while the historical artifact identity stayed fixed."""
+    artifact: str
+    observed_epoch: int
+    current_epoch: int
+
+
+InvalidationReason: TypeAlias = ResourceChanged | ArtifactSuperseded | ContextContinuityChanged
 
 
 @dataclass(frozen=True, slots=True)
@@ -498,3 +506,143 @@ class StorageStatistics:
     free_pages: int
     available_bytes: int
     compaction_headroom_bytes: int
+
+class DependencySemantics(str, Enum):
+    """Independent of tracking strategy; exact bytes require a trusted contract."""
+    ARTIFACT_VERSION = "artifact_version"
+    EXACT_BYTES = "exact_bytes"
+
+
+@dataclass(frozen=True, slots=True)
+class TrustedOutputContract:
+    """Host assertion that the deterministic output consumes only input bytes.
+
+    Mandatory controls must version the consumer implementation, decoder and config.
+    Rust freezes and validates this contract at invocation capture. This is not
+    runtime isolation or provider execution evidence.
+    """
+    output: str = "default"
+    artifact_inputs: tuple[tuple[str, DependencySemantics], ...] = ()
+    mandatory_controls: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.output, str):
+            raise TypeError("contract output must be str")
+        if isinstance(self.artifact_inputs, (str, bytes)) or isinstance(self.mandatory_controls, (str, bytes)):
+            raise TypeError("contract inputs and controls must be sequences")
+        inputs = tuple(tuple(pair) for pair in self.artifact_inputs)
+        if any(len(pair) != 2 or not isinstance(pair[0], str) or not isinstance(pair[1], DependencySemantics) for pair in inputs):
+            raise TypeError("artifact_inputs must contain (str, DependencySemantics) pairs")
+        controls = tuple(self.mandatory_controls)
+        if any(not isinstance(c, str) for c in controls):
+            raise TypeError("mandatory_controls must contain str identifiers")
+        object.__setattr__(self, "artifact_inputs", inputs)
+        object.__setattr__(self, "mandatory_controls", controls)
+
+
+@dataclass(frozen=True, slots=True)
+class EquivalenceLimits:
+    """Native witness and per-record guard caps; zero is rejected by Rust."""
+    max_witnesses: int = 1024
+    max_guard_entries: int = 4096
+
+
+@dataclass(frozen=True, slots=True)
+class OutputCoordinates:
+    """G / V / C / M; integer snapshots cannot be submitted as validity proofs."""
+    artifact_generation: int
+    value_revision: int
+    continuity_epoch: int
+    mandatory_guard_revision: int
+
+
+@dataclass(frozen=True, slots=True)
+class ArtifactBinding:
+    artifact: str
+    coordinates: OutputCoordinates
+
+
+@dataclass(frozen=True, slots=True)
+class ContinuityWitness:
+    """Immutable reuse support, distinct from runtime execution evidence."""
+    artifact: str
+    previous_epoch: int
+    epoch: int
+    effective_dependencies: tuple[Dependency, ...]
+    artifact_bindings: tuple[ArtifactBinding, ...]
+
+
+class ValidityBasisKind(str, Enum):
+    ORIGINAL_PUBLICATION = "original_publication"
+    VALUE_CONTINUITY = "value_continuity"
+
+
+@dataclass(frozen=True, slots=True)
+class ValidityBasis:
+    kind: ValidityBasisKind
+    epoch: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CurrentValidity:
+    """Current support and status alongside immutable original captured bindings."""
+    captured_artifact_bindings: tuple[ArtifactBinding, ...]
+    contract: TrustedOutputContract | None
+    status: ArtifactStatus
+    coordinates: OutputCoordinates
+    basis: ValidityBasis
+    original_snapshot_current: bool
+    effective_dependencies: tuple[Dependency, ...]
+
+
+class ReuseRejection(str, Enum):
+    SUPERSEDED = "superseded"
+    EXECUTION_NOT_ELIGIBLE = "execution_not_eligible"
+    PREREQUISITE_NOT_READY = "prerequisite_not_ready"
+    STRICT_DEPENDENCY_CHANGED = "strict_dependency_changed"
+    UPSTREAM_UNRESOLVED = "upstream_unresolved"
+    VALUE_CHANGED = "value_changed"
+    MANDATORY_CONTROL_CHANGED = "mandatory_control_changed"
+    MISSING_CONTRACT = "missing_contract"
+
+
+class ReuseEligibilityKind(str, Enum):
+    ALREADY_REUSABLE = "already_reusable"
+    RECONCILIATION_ELIGIBLE = "reconciliation_eligible"
+    INELIGIBLE = "ineligible"
+
+
+@dataclass(frozen=True, slots=True)
+class ReuseEligibility:
+    kind: ReuseEligibilityKind
+    reason: ReuseRejection | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ReuseAssessment:
+    artifact: str
+    context_validity: ContextValidity
+    action: PlanAction
+    eligibility: ReuseEligibility
+
+
+class ReconciliationKind(str, Enum):
+    UNCHANGED = "unchanged"
+    RECONCILED = "reconciled"
+
+
+@dataclass(frozen=True, slots=True)
+class ReconciliationOutcome:
+    kind: ReconciliationKind
+    witness: ContinuityWitness | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class EquivalenceStatistics:
+    """Retained logical metadata; excludes allocator and Salsa memory overhead."""
+    retained_witnesses: int
+    retained_records: int
+    captured_bindings: int
+    guard_entries: int
+    logical_metadata_bytes: int
+    reclaimed_witnesses: int

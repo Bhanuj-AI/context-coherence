@@ -42,6 +42,15 @@ fn print_plan(core: &Coherence, phase: &str, policy: PlanPolicy) {
     }
 }
 fn main() {
+    if std::env::args().any(|a| a == "--equivalence") {
+        #[cfg(feature = "dependency-equivalence")]
+        {
+            equivalence_fixture();
+            return;
+        }
+        #[cfg(not(feature = "dependency-equivalence"))]
+        panic!("build the equivalence parity fixture with dependency-equivalence");
+    }
     let core = Coherence::new();
     core.register_resource("status".into(), "1".into()).unwrap();
     core.register_resource("other".into(), "1".into()).unwrap();
@@ -141,5 +150,77 @@ fn main() {
         "late|{:?}",
         core.complete(&"late".into(), "late-out".into(), vec![])
             .unwrap_err()
+    );
+}
+
+#[cfg(feature = "dependency-equivalence")]
+fn equivalence_fixture() {
+    use co2_core::equivalence::*;
+    let c = Coherence::with_dependency_equivalence(
+        LifecycleConfig {
+            retention: Some(RetentionPolicy::default()),
+            ..Default::default()
+        },
+        EquivalenceLimits::default(),
+    )
+    .unwrap();
+    c.register_resource("data".into(), "1".into()).unwrap();
+    c.register_mandatory_resource("code".into(), "1".into())
+        .unwrap();
+    for n in 1..=3 {
+        let a = format!("a{n}");
+        let id = format!("A{n}");
+        c.begin_with_execution(
+            a.clone().into(),
+            "A".into(),
+            &["data".into()],
+            &[],
+            ExecutionKind::Deterministic,
+        )
+        .unwrap();
+        c.complete(&a.into(), id.into(), b"same".to_vec()).unwrap();
+        if n == 1 {
+            c.begin_contracted(
+                "b".into(),
+                "B".into(),
+                &["code".into()],
+                &["A1".into()],
+                DependencyStrategy::InvocationLevel,
+                ExecutionKind::Deterministic,
+                &[TrustedOutputContract {
+                    output: OutputId::default(),
+                    artifact_inputs: vec![("A1".into(), DependencySemantics::ExactBytes)],
+                    mandatory_controls: vec!["code".into()],
+                }],
+            )
+            .unwrap();
+            c.complete(&"b".into(), "B1".into(), b"computed".to_vec())
+                .unwrap();
+        } else {
+            c.reconcile_reuse(&"B1".into()).unwrap();
+        }
+        let v = c.current_validity(&"B1".into()).unwrap();
+        println!(
+            "coordinates|{}|{}|{}|{}|{}",
+            v.coordinates.artifact_generation,
+            v.coordinates.value_revision,
+            v.coordinates.continuity_epoch,
+            v.coordinates.mandatory_guard_revision,
+            v.original_snapshot_current
+        );
+    }
+    c.collect_with_witness_budget(1).unwrap();
+    let s = c.equivalence_statistics().unwrap();
+    println!(
+        "retention|{}|{}|{}|{}",
+        s.retained_records,
+        s.retained_witnesses,
+        s.reclaimed_witnesses,
+        c.continuity_witness(&"B1".into(), 2).unwrap().is_some()
+    );
+    c.register_resource("code".into(), "2".into()).unwrap();
+    println!(
+        "eligibility|{:?}",
+        c.assess_reuse(&"B1".into()).unwrap().eligibility
     );
 }

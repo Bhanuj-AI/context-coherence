@@ -84,6 +84,8 @@ fn apply_prepared<T>(
     lifecycle_only: bool,
     operation: impl FnOnce(&mut State<SalsaEngine>) -> Result<T, Error>,
 ) -> Result<T, Error> {
+    #[cfg(feature = "dependency-equivalence")]
+    let lifecycle_only = lifecycle_only && original.equivalence.is_none();
     let held = Instant::now();
     let mut sample = Sample::default();
     let prepare = Instant::now();
@@ -95,6 +97,12 @@ fn apply_prepared<T>(
     .map_err(|_| fault(original, Fault::Invariant))?;
     sample.engine_ns = engine_ns;
     let outcome = operation(&mut candidate);
+    #[cfg(feature = "dependency-equivalence")]
+    if candidate.equivalence.is_some()
+        && candidate.action_plan(crate::PlanPolicy::default()).is_err()
+    {
+        return Err(fault(original, Fault::Invariant));
+    }
     let d = original.durable.as_ref().expect("durable driver");
     let mut image = DomainImage::capture(&candidate, d.image.identity.clone())
         .map_err(|_| fault(original, Fault::Invariant))?;
@@ -156,6 +164,10 @@ fn apply_prepared<T>(
         }
         d.image = image;
     }
+    #[cfg(test)]
+    if original.durable.as_ref().unwrap().sqlite.pause_enabled {
+        crash_pause("before_install");
+    }
     // Move, do not clone, the connection and control state. Candidate contains no
     // shared mutable engine/broker/installation objects. Records share only immutable
     // Arc ownership; mutable registries, snapshots and buffers remain owned.
@@ -169,6 +181,10 @@ fn apply_prepared<T>(
     if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(candidate))).is_err() {
         return Err(fault(original, Fault::Materialization));
     } // disposal before acknowledgement
+    #[cfg(test)]
+    if original.durable.as_ref().unwrap().sqlite.pause_enabled {
+        crash_pause("after_install");
+    }
     sample.mutex_ns = ns(held);
     let d = original.durable.as_mut().unwrap();
     if d.samples.len() == 256 {

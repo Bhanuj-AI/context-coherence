@@ -52,6 +52,28 @@ pub mod __durable_tests {
     pub fn fresh(path: &std::path::Path, config: LifecycleConfig) -> Result<Coherence, Error> {
         crate::persistence::driver::fresh(path, config)
     }
+    /// Bounded telemetry for isolated native qualification, not authoritative state.
+    pub type DurableSamples = (u64, u64, Vec<(u64, u64, u64, usize)>);
+    pub fn durable_samples(core: &Coherence) -> Result<DurableSamples, Error> {
+        let s = core.lock()?;
+        let d = s.durable.as_ref().ok_or(Error::EngineInvariant)?;
+        Ok((
+            d.transactions,
+            d.logical_bytes,
+            d.samples
+                .iter()
+                .filter(|v| v.committed)
+                .map(|v| {
+                    (
+                        v.transaction_ns,
+                        v.commit_ns,
+                        v.mutex_ns,
+                        v.logical_write_bytes,
+                    )
+                })
+                .collect(),
+        ))
+    }
     /// Transient TEMP-trigger injection for the private native validation crate.
     pub fn reject_writes_for_test(core: &Coherence) -> Result<(), Error> {
         let s = core.lock()?;

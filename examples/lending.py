@@ -88,6 +88,114 @@ def run(strategy: DependencyStrategy) -> None:
     assert next(s.action for s in plan.steps if s.computation == "funding") is PlanAction.ESCALATE
 
 
+
+def run_equivalence(durable: str | None = None) -> dict[str, int]:
+    """Synthetic deterministic byte reuse; no external decision or model calls."""
+    from co2 import (AuthorityReadiness, Coherence, DependencySemantics, EquivalenceLimits,
+                     LifecycleConfig, RetentionPolicy, TrustedOutputContract, ReuseIneligibleError,
+                     ReconciliationKind, InvalidIdentityError, IdentityKind)
+    config = LifecycleConfig(retention=RetentionPolicy())
+    core = (Coherence.create_durable_with_dependency_equivalence(durable, config, limits=EquivalenceLimits())
+            if durable else Coherence.with_dependency_equivalence(config))
+    versions = {"customer-status": "v1", "credit-history": "v1", "decoder": "v1"}
+    counters = {"eligibility": 0, "credit": 0, "recommendation": 0, "audit": 0}
+    try:
+        core.register_resource("customer-status", versions["customer-status"])
+        core.register_resource("credit-history", versions["credit-history"])
+        core.register_mandatory_resource("decoder", versions["decoder"])
+        def eligibility(n: int) -> None:
+            counters["eligibility"] += 1
+            core.begin(f"eligible-{n}", "eligibility", resources=["customer-status"], execution=ExecutionKind.DETERMINISTIC)
+            # active -> active-reviewed changes context, while the output stays eligible.
+            status = "active" if n == 1 else "active-reviewed"
+            value = b"eligible" if status in {"active", "active-reviewed"} else b"ineligible"
+            core.complete(f"eligible-{n}", f"eligibility-{n}", value)
+        def audit(n: int, source: str) -> None:
+            counters["audit"] += 1
+            core.begin_contracted(f"audit-{n}", "audit", resources=["decoder"], artifacts=[source], contracts=[TrustedOutputContract(artifact_inputs=((source, DependencySemantics.ARTIFACT_VERSION),), mandatory_controls=("decoder",))], execution=ExecutionKind.DETERMINISTIC)
+            core.complete(f"audit-{n}", f"audit-{n}", b"audited")
+        eligibility(1)
+        counters["credit"] += 1
+        core.begin("credit-1", "credit", resources=["credit-history"], execution=ExecutionKind.DETERMINISTIC)
+        core.complete("credit-1", "credit-1", b"good")
+        inputs = ("eligibility-1", "credit-1")
+        core.begin_contracted("recommend-1", "recommendation", resources=["decoder"], artifacts=inputs, contracts=[TrustedOutputContract(artifact_inputs=tuple((a, DependencySemantics.EXACT_BYTES) for a in inputs), mandatory_controls=("decoder",))], execution=ExecutionKind.DETERMINISTIC)
+        counters["recommendation"] += 1
+        eligible = core.record("eligibility-1").artifact.value
+        credit = core.record("credit-1").artifact.value
+        recommendation = b"recommend" if eligible == b"eligible" and credit == b"good" else b"review"
+        core.complete("recommend-1", "recommendation-1", recommendation)
+        original = core.record("recommendation-1")
+        audit(1, "eligibility-1")
+        core.begin("approval-1", "approval", artifacts=["recommendation-1"], execution=ExecutionKind.HUMAN_DECISION)
+        core.complete("approval-1", "approval-1", b"historical synthetic approval")
+        core.begin("funding-1", "funding", artifacts=["approval-1"], execution=ExecutionKind.IRREVERSIBLE_OPERATION)
+        core.complete("funding-1", "funding-1", b"historical synthetic funding")
+        versions["customer-status"] = "v2"
+        core.register_resource("customer-status", versions["customer-status"])
+        eligibility(2)
+        # Atomic reconciliation performs its own validation; no preview is required.
+        outcome = core.reconcile_reuse("recommendation-1")
+        assert outcome.kind is ReconciliationKind.RECONCILED
+        assert core.record("recommendation-1") == original
+        actions = {s.computation: s.action for s in core.plan_actions().steps}
+        assert actions["credit"] is PlanAction.REUSE
+        assert actions["recommendation"] is PlanAction.REUSE
+        assert actions["audit"] is PlanAction.RECOMPUTE
+        assert actions["approval"] is PlanAction.REVALIDATE
+        assert actions["funding"] is PlanAction.ESCALATE
+        audit(2, "eligibility-2")
+        current = core.current_validity("recommendation-1")
+        coordinates = current.coordinates
+        print("Recommendation execution reused; G/V/C/M:", (coordinates.artifact_generation, coordinates.value_revision, coordinates.continuity_epoch, coordinates.mandatory_guard_revision))
+        print("Original snapshot current:", current.original_snapshot_current, "current basis:", current.basis.kind.value)
+        print("Human approval:", actions["approval"].value, "funding:", actions["funding"].value)
+        # A second equal refresh creates another witness so optional history can collect.
+        eligibility(3)
+        core.reconcile_reuse("recommendation-1")
+        before = core.equivalence_statistics()
+        core.collect_with_witness_budget(1)
+        print("Witness retention:", before.retained_witnesses, "->", core.equivalence_statistics().retained_witnesses)
+        versions["decoder"] = "v2"
+        core.register_resource("decoder", versions["decoder"])
+        try:
+            core.reconcile_reuse("recommendation-1")
+        except ReuseIneligibleError as exc:
+            print("Mandatory control prevents reuse:", exc.reason.value)
+        else:
+            raise AssertionError("changed decoder must prevent reuse")
+        if durable:
+            issued = core.new_identity(IdentityKind.ATTEMPT)
+            core.close()
+            core = Coherence.open_durable_with_dependency_equivalence(durable)
+            assert core.authority_status().readiness is AuthorityReadiness.RECOVERY_REQUIRED
+            assert core.historical_artifact("recommendation-1").record == original
+            for resource in core.authority_status().pending_sources:
+                core.reconcile_source(resource, versions[resource])
+            # A real provider would also require owner re-enrollment or revocation.
+            core.acknowledge_durable_equivalence_recovery()
+            try:
+                core.discard_identity(IdentityKind.ATTEMPT, issued)
+            except InvalidIdentityError:
+                pass
+            else:
+                raise AssertionError("old boot reservation survived")
+            print("Recovered explicit readiness; no automatic execution or reconciliation:", core.authority_status().boot)
+        print("Actual host execution counts:", counters)
+        assert counters == {"eligibility": 3, "credit": 1, "recommendation": 1, "audit": 2}
+        return counters
+    finally:
+        core.close()
+
+
 if __name__ == "__main__":
-    for selected in DependencyStrategy:
-        run(selected)
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--equivalence", action="store_true", help="run trusted byte-equivalence example")
+    parser.add_argument("--durable", help="create a fresh experimental equivalence database")
+    args = parser.parse_args()
+    if args.equivalence or args.durable:
+        run_equivalence(args.durable)
+    else:
+        for selected in DependencyStrategy:
+            run(selected)

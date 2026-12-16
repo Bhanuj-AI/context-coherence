@@ -64,7 +64,7 @@ For ordinary GIL-enabled CPython, PyO3 converts Python arguments under the GIL, 
 
 The extension does not opt into free-threaded CPython; forced GIL-disabled mode is unsupported and untested. No Python callback runs within a detached core operation. Thread tests exercise shared update/commit and duplicate-commit races but do not establish distributed, external-resource or scheduling guarantees.
 
-## Verify development installation
+## Development Installation
 
 ```sh
 cargo test --locked
@@ -77,7 +77,7 @@ python -m mypy --strict python/co2/__init__.py python/co2/_api.py python/co2/_mo
 
 Without `CO2_PARITY_BIN`, the cross-language fixture is reported as skipped; other Python tests still run. CI builds the fixture and sets the variable. A local CI-equivalent check also runs `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, and the corresponding commands with `--manifest-path bindings/python/Cargo.toml`.
 
-## Use local provider
+## Use Local Provider
 
 The [Wasmtime admission guide](atomic-evidence-admission.md) describes `co2.integrations.wasmtime`, installed with the separate `wasmtime-reference` extra. Successful native-broker evidence can produce `SCOPED_RUNTIME_ENFORCED` and immutable `provenance.evidence`; ordinary runtime observation remains unchanged. This narrow locally trusted profile is not arbitrary Python/agent isolation. The optional evidence metadata field defaults to `None` for records without admitted scoped evidence. Rebuild the native extension after updating source.
 
@@ -96,3 +96,120 @@ Use `new_identities(kinds)` for atomic typed reservations, `plan_actions(policy)
 See [public contracts](public-api.md), [supported configurations](capabilities.md) and [executable examples](examples.md).
 
 For distributable native-feature builds, use [distinct local-version variants](installation.md); editable development flags do not define release wheel identity.
+
+## Configure Dependency Equivalence
+
+v0.2.0 exposes supported opt-in memory and experimental durable equivalence.
+Published v0.1.1 wheels do not contain these entrypoints. Use a matching candidate
+wheel or rebuild from the reviewed Python/Rust sources; 0.2.0 is not published yet. Ordinary `Coherence()`, `create_durable()`
+and `open_durable()` retain strict semantics.
+
+The base bridge compiles memory equivalence without SQLite or a runtime provider.
+The existing optional `persistence` build also forwards native experimental durable
+support. No extra distribution identity or Python dependency is introduced. Existing
+native feature wheels retain their distinct local versions. Memory SDK code targets
+standard CPython 3.11–3.14; durable operations retain standard GIL-enabled CPython 3.14
+and the existing qualified local-filesystem requirements.
+
+```sh
+# Base source SDK, without SQLite or runtime providers:
+maturin develop --locked
+# Optional durable source SDK:
+maturin develop --locked --features persistence
+```
+
+```python
+from co2 import (
+    Coherence, DependencySemantics, ExecutionKind, LifecycleConfig,
+    RetentionPolicy, TrustedOutputContract,
+)
+
+core = Coherence.with_dependency_equivalence(
+    LifecycleConfig(retention=RetentionPolicy())
+)
+core.register_resource("customer", "v1")
+core.register_mandatory_resource("decoder", "v1")
+core.begin("a1", "assessment", resources=["customer"],
+           execution=ExecutionKind.DETERMINISTIC)
+core.complete("a1", "assessment-1", b"eligible")
+core.begin_contracted(
+    "b1", "recommendation", resources=["decoder"], artifacts=["assessment-1"],
+    execution=ExecutionKind.DETERMINISTIC,
+    contracts=[TrustedOutputContract(
+        artifact_inputs=(("assessment-1", DependencySemantics.EXACT_BYTES),),
+        mandatory_controls=("decoder",),
+    )],
+)
+core.complete("b1", "recommendation-1", b"recommend")
+core.register_resource("customer", "v2")
+core.begin("a2", "assessment", resources=["customer"],
+           execution=ExecutionKind.DETERMINISTIC)
+core.complete("a2", "assessment-2", b"eligible")
+outcome = core.reconcile_reuse("recommendation-1")
+current = core.current_validity("recommendation-1")
+core.close()
+```
+
+`begin_contracted` requires an explicit execution classification; Rust rejects
+contracts for non-deterministic consumers. `ArtifactVersion` is represented by
+`DependencySemantics.ARTIFACT_VERSION`; omitted artifact modes remain strict.
+`EXACT_BYTES` is a trusted host assertion about the consumer's inputs. It does not
+infer completeness, isolate Python code, extend human approvals or authorize effects.
+Version the consumer implementation, decoder and configuration through mandatory
+controls registered before capture. All accessible inputs still participate in atomic
+publication validation, including inputs omitted by structured declarations.
+
+| API | Result or purpose |
+|---|---|
+| `with_dependency_equivalence(config, limits=EquivalenceLimits())` | Fresh isolated memory authority |
+| `register_mandatory_resource(id, version)` | Persistent mandatory control role |
+| `begin_contracted(..., execution=..., contracts=...)` | Frozen per-output contracts and complete invocation capture |
+| `assess_reuse(id)` | Context validity, execution action and eligibility; observational snapshot |
+| `reconcile_reuse(id)` | Explicit atomic revalidation; unchanged or new immutable witness |
+| `current_validity(id)` | G/V/C/M, basis, original bindings, effective support and current status |
+| `continuity_witness(id, epoch)` | Retained witness or `None` for missing/collected optional history |
+| `equivalence_statistics()` | Logical retained metadata, guard/binding and witness counts |
+| `collect_with_witness_budget(maximum)` | Collect unreachable history; required support stays pinned |
+
+All returned models are frozen dataclasses with immutable bytes/tuples. Snapshots
+remain readable after collection or closure but do not pin native history. Contracts
+normalize input sequences to tuples; Rust owns the captured copy. Coordinates and
+witnesses are inspection values, not admission tokens. `CurrentValidity` separates
+immutable original capture from current support. `ContextContinuityChanged` explains
+strict descendants invalidated when the supporting context advances under an unchanged
+artifact identity.
+
+Direct reconciliation needs no prior assessment. An assessment can become stale at
+any time; reconciliation always validates again in Rust. No planning or read API
+reconciles automatically. `ReuseAssessment.context_validity` alone does not establish
+execution-aware eligibility: inspect `.action` and `.eligibility` too.
+
+`EquivalenceError` groups `EquivalenceDisabledError`, `InvalidContractError`,
+`UnsupportedEquivalenceLifecycleError` and `ReuseIneligibleError`. The latter carries
+`.reason: ReuseRejection`. Nested native failures retain their existing precise
+exceptions, including stale inputs, unknown artifacts, capacity, ownership and storage
+errors. Invalid Python types/ranges raise `TypeError`, `ValueError` or `OverflowError`.
+
+Existing `Python::detach`, native mutex, process affinity and Arc ownership conventions
+apply to every new operation. Python performs argument/snapshot/exception conversion;
+Rust performs validation, revisions, planning, publication and collection. No Python
+callback executes under a native authority lock. Provider evidence retains its original
+assurance and metadata; a continuity witness does not become execution evidence.
+
+Run the extended synthetic example with `python examples/lending.py --equivalence`.
+For durable recovery, create an owner-controlled directory and pass a fresh database
+path: `python examples/lending.py --durable ./owned-state/authority.db`. It prints actual
+host execution counts, equal-byte reuse, a strict branch, mandatory-control rejection,
+human revalidation, irreversible escalation, witness collection and explicit recovery.
+See [durable operation and storage contracts](durable-equivalence.md).
+
+Python snapshot conversion follows native commitment. If an unexpected Python
+allocation/conversion failure prevents delivery after successful reconciliation or
+publication, native state can already be committed. Inspect current validity, witnesses
+or retained history before retrying; do not infer rollback or repeat external work
+from a Python transport error. An explicit reconciliation retry still revalidates and
+returns unchanged when the current artifact is already reusable.
+
+## Integrate Framework Consumers
+
+Use [explicit framework equivalence](framework-equivalence.md) for LangGraph contract forwarding and application-owned deterministic consumers of model SDK outputs. Inject the same authority; no adapter can override native readiness, execution restrictions or witness support.
