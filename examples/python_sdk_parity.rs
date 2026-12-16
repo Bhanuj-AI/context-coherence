@@ -44,10 +44,12 @@ fn print_plan(core: &Coherence, phase: &str, policy: PlanPolicy) {
 fn main() {
     if std::env::args().any(|a| a == "--equivalence") {
         #[cfg(feature = "dependency-equivalence")]
-        equivalence_fixture();
+        {
+            equivalence_fixture();
+            return;
+        }
         #[cfg(not(feature = "dependency-equivalence"))]
         panic!("build the equivalence parity fixture with dependency-equivalence");
-        return;
     }
     let core = Coherence::new();
     core.register_resource("status".into(), "1".into()).unwrap();
