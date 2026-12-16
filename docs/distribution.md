@@ -35,7 +35,7 @@ Every release bundle must contain all of the following interpreter-specific base
 | `ubuntu-24.04-arm` | ARM64 | Same four pairs | `manylinux_2_34_aarch64` | 4 |
 | `macos-26` | Apple Silicon | Same four pairs | `macosx_11_0_arm64` | 4 |
 
-Example: `context_coherence-0.1.1-cp314-cp314-manylinux_2_34_x86_64.whl`. Only standard GIL-enabled CPython 3.11–3.14 is in this matrix. There are no `abi3`, free-threaded, Windows, macOS Intel, musllinux or universal wheels. Configuring this matrix is not a claim that its unexecuted jobs passed. The [capability matrix](capabilities.md) defines the qualified runtime and storage boundaries.
+Example: `context_coherence-0.2.0-cp314-cp314-manylinux_2_34_x86_64.whl`. Only standard GIL-enabled CPython 3.11–3.14 is in this matrix. There are no `abi3`, free-threaded, Windows, macOS Intel, musllinux or universal wheels. Configuring this matrix is not a claim that its unexecuted jobs passed. The [capability matrix](capabilities.md) defines the qualified runtime and storage boundaries.
 
 `manylinux_2_34` promises a compatible glibc 2.34+ ABI on the named architecture, not glibc 2.17 / manylinux2014 or Alpine/musl portability. Retained native Linux artifacts have this tag and auditwheel reports identify GLIBC_2.34 requirements. The candidate must independently pass the same floor: mismatched tags or auditwheel reports block sealing. The publisher does not retag an artifact. A build on a newer host is not permission to claim an older manylinux floor. See [PyPA compatibility tags](https://packaging.python.org/en/latest/specifications/platform-compatibility-tags/#manylinux).
 
